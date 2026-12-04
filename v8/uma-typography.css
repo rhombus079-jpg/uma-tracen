@@ -1,0 +1,82 @@
+/* Keep legacy templates on one Chinese UI font; share sizes by text role. */
+:root {
+  --uma-font: "Microsoft YaHei", "Noto Sans CJK SC", "PingFang SC", system-ui, sans-serif;
+  --uma-text: 15px;
+  --uma-control: 14px;
+  --uma-meta: 12px;
+}
+html, body {
+  font: 400 var(--uma-text)/1.6 var(--uma-font) !important;
+}
+body *, body *::before, body *::after {
+  font-family: var(--uma-font) !important;
+}
+body :is(button, input, select, textarea, .opt .txt b, .place-back, .place-action,
+  .place-visit, .place-entry, .map-pin, #back, [data-full-profile] .back,
+  .profile-link, .home-profile-shortcut a, .race .action, .message-actions a, .cta a) {
+  font-size: var(--uma-control) !important;
+  font-weight: 600 !important;
+  line-height: 1.45 !important;
+  letter-spacing: normal !important;
+}
+body :is(input:not([type=button],[type=submit]), textarea) {
+  font-weight: 400 !important;
+}
+body :is(nav a, nav strong, .tavern-top, label:not(.place-entry,.place-back,.place-action,.map-pin), summary, .lbl, .player-info p,
+  .chat-meta, #preview-mode, .message-actions, .map-source, .profile-source) {
+  font-size: var(--uma-control) !important;
+  font-weight: 500 !important;
+  line-height: 1.5 !important;
+  letter-spacing: normal !important;
+}
+body :is(nav strong, nav a[aria-current], summary, label.place-entry, label.place-back,
+  label.place-action) {
+  font-weight: 600 !important;
+}
+body :is(small, .eyebrow, .player-info .eyebrow, .hero .ch, .opt .txt i, .hint,
+  .profile-kicker, [data-full-profile] .cell .k, [data-full-profile] .five .n,
+  .umaL .six .n, .umaL .term .d, .umaL .cmd-note, .player-stats dt) {
+  font-size: var(--uma-meta) !important;
+  font-weight: 400 !important;
+  line-height: 1.45 !important;
+  letter-spacing: normal !important;
+}
+body :is(h1,h2,h3,[data-full-profile] .bar .t) {
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  letter-spacing: normal !important;
+}
+body :is(h1,[data-full-profile] .bar .t){font-size:22px !important}
+body h2{font-size:19px !important}
+body h3{font-size:17px !important}
+.player-info h1{font-size:20px !important}
+body :is(.place-copy p, .preview-chat p, .home-relations p, [data-full-profile] .cell .v,
+  [data-full-profile] .rows, .board .race p:not(.hint), .umaL .meta, .hero p) {
+  font-size: var(--uma-text) !important;
+  font-weight: 400 !important;
+  line-height: 1.65 !important;
+  letter-spacing: normal !important;
+}
+.place-copy p * {
+  font-size: inherit !important;
+  font-weight: inherit !important;
+  line-height: inherit !important;
+}
+body :is(.player-stats dd, [data-full-profile] .five .v, .race strong) {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+}
+body :is(.umaL .six .v, .umaL .stage .plate .name, [data-full-profile] .plate .nm) {
+  font-weight: 700 !important;
+  letter-spacing: normal !important;
+}
+body :is(.umaL .stage .plate .name, [data-full-profile] .plate .nm) {
+  -webkit-text-stroke: 0 !important;
+  text-shadow: none !important;
+}
+.conversation .bubble {font-size:16px !important;font-weight:400 !important;line-height:1.7 !important}
+.conversation.large-type .bubble {font-size:19px !important}
+.conversation .bubble :is(p,li,.character-link){font-size:inherit !important;line-height:inherit !important}
+.conversation .bubble :is(b,strong){font-size:inherit !important;font-weight:700 !important}
+#uma-fs-toggle{font-size:var(--uma-control) !important;font-weight:600 !important;line-height:1.45 !important}

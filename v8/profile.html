@@ -1,0 +1,1842 @@
+<!doctype html><html lang="zh-CN"><head><script>(() => {
+  const api=parent.umaSingle;
+  const virtual={
+    get href(){return api.url;},
+    get origin(){return new URL(api.url).origin;},
+    get protocol(){return new URL(api.url).protocol;},
+    get host(){return new URL(api.url).host;},
+    get pathname(){return new URL(api.url).pathname;},
+    get search(){return new URL(api.url).search;},
+    get hash(){return new URL(api.url).hash;},
+    assign:path=>api.navigate(path),replace:path=>api.navigate(path),
+  };
+  window.umaLocation=virtual;
+  window.umaAsset=api.asset;
+  window.umaHistory={
+    get state(){return history.state;},
+    replaceState(state,title,url){history.replaceState(state,title);if(url)api.setUrl(url);},
+    pushState(state,title,url){history.replaceState(state,title);if(url)api.navigate(url);},
+  };
+  document.addEventListener('click',e=>{
+    const link=e.target.closest?.('a[href]');
+    if(!link||e.defaultPrevented||link.hasAttribute('download'))return;
+    const href=link.getAttribute('href');
+    if(!/^(?:#|[a-z][a-z.-]*\.html(?:[?#]|$))/i.test(href))return;
+    e.preventDefault();api.navigate(href);
+  });
+  function hydrate(root){
+    if(root.nodeType!==1)return;
+    const fix=x=>{
+      const path=x.getAttribute('src'), url=api.asset(path);
+      if(url!==path)x.setAttribute('src',url);
+    };
+    if(root.matches('[src^="assets/"]'))fix(root);
+    root.querySelectorAll('[src^="assets/"]').forEach(fix);
+  }
+  new MutationObserver(rows=>{
+    for(const row of rows){
+      if(row.type==='attributes')hydrate(row.target);
+      else row.addedNodes.forEach(hydrate);
+    }
+  }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
+})();
+</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>个人档案</title>
+<style>body{margin:0;background:#171521;padding:8px}</style><style>[data-profile-mode="sample"] [data-profile-live],
+[data-profile-mode="session"] [data-profile-sample],
+.up[data-profile-mode="session"] .ava .lv,
+[data-portrait-empty] :is(.ava,.face) img { display: none !important; }
+[data-portrait-empty] :is(.ava,.face) .in {
+  display: grid; place-items: center;
+  background: radial-gradient(ellipse at 30% 12%, #fff7fc, #f6daf2 62%, #e3d6f9);
+}
+[data-portrait-empty] :is(.ava,.face) .in::before {
+  content: attr(data-initial); color: #845791; font-size: 28px; font-weight: 900;
+}
+.pf .session-condition { margin: 4px 0 9px; }
+[data-profile-mode] .session-attributes {
+  display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 4px;
+}
+[data-profile-mode] .session-attributes > div {
+  min-width: 0; text-align: center; padding: 5px 0;
+  background: #fbf7fc; border-top: 3px solid #ef9ebf; border-radius: 5px;
+}
+[data-profile-mode] .session-attributes > div:nth-child(2) { border-color: #eb927f; }
+[data-profile-mode] .session-attributes > div:nth-child(3) { border-color: #ecb673; }
+[data-profile-mode] .session-attributes > div:nth-child(4) { border-color: #d986ad; }
+[data-profile-mode] .session-attributes > div:nth-child(5) { border-color: #82c3a3; }
+[data-profile-mode] .session-attributes span, [data-profile-mode] .session-attributes strong { display: block; }
+[data-profile-mode] .session-attributes span { font-size: 11px; color: #705d81; font-weight: 700; }
+[data-profile-mode] .session-attributes strong { font-size: 14px; color: #493659; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+[data-profile-mode] .session-note { color: #715d82; line-height: 1.6; }
+.up .session-attributes { padding: 6px 12px 9px; }
+.pf .session-follow { margin-top: 6px; }
+.pf .session-wide { grid-column: 1 / -1; }
+.pf .session-subtitle { color: #715d82; margin: 10px 0 4px; font-weight: 800; }
+.pf :is([data-field="note"],[data-field="trainer"],[data-field="skills"],[data-field="bonds"],[data-field="record"]) {
+  line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+
+
+/* The large frame shows the full pose; the panel keeps its compact avatar. */
+.pf .hero { align-items: center; }
+.pf .hero .face {
+  width: clamp(94px,30%,132px); height: clamp(136px,39vw,192px);
+  border-radius: 17px; padding: 2px;
+}
+.pf .hero .face .in {
+  border-radius: 15px; background: linear-gradient(155deg,#fff9fd,#f3e7fc 58%,#e4f2ff);
+}
+.pf .hero .face img { box-sizing:border-box; padding: 5px; object-fit:contain; object-position:center bottom; }
+.up .ava img { object-fit: cover; object-position: center top; }
+.portrait-tools { display:flex; align-items:center; gap:9px; padding:0 12px 10px; font-size:12px; color:#674e7a; }
+.portrait-tools button,.portrait-dialog :is(button,input,select) { font:inherit; }
+.portrait-tools button,.portrait-dialog :is(button,input[type=search],select) {
+  min-height:34px; padding:5px 10px; border:1px solid #e6cce9; border-radius:9px; background:#fffafd; color:#583568;
+}
+.portrait-tools button,.portrait-dialog button { cursor:pointer; }
+.portrait-dialog {
+  box-sizing:border-box; width:min(600px,calc(100% - 24px)); max-height:calc(100dvh - 24px);
+  padding:15px; border:1px solid #e8cdea; border-radius:16px; background:#fffafd; color:#402950; font-size:14px;
+}
+.portrait-dialog::backdrop { background:#31213b80; }
+.portrait-heading,.portrait-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; }
+.portrait-heading { justify-content:space-between; }
+.portrait-heading h2 { font-size:19px; margin:0; }
+.portrait-filters input[type=search] { flex:1 1 155px; min-width:0; }
+.portrait-actions label { display:grid; gap:4px; min-width:0; flex:1 1 175px; }
+.portrait-actions input { max-width:100%; }
+.portrait-grid {
+  display:grid; grid-template-columns:repeat(auto-fill,minmax(78px,1fr)); gap:7px;
+  max-height: min(390px,48dvh); overflow:auto; padding:3px;
+}
+.portrait-grid button {
+  display:grid; grid-template-rows:80px minmax(32px,auto); align-content:start;
+  min-width:0; padding:4px; text-align:center; font-size:11px; overflow-wrap:anywhere;
+}
+.portrait-grid button[aria-pressed=true] { border-color:#a44c8b; background:#f7ddef; }
+.portrait-grid img { width:100%; height:80px; object-fit:contain; }
+.portrait-dialog :focus-visible,.portrait-tools button:focus-visible { outline:2px solid #823c7d; outline-offset:1px; }
+.portrait-dialog p { margin:5px 0; color:#684677; }
+.portrait-dialog [data-portrait-status]:empty { margin:0; }
+.portrait-sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+</style><style>[hidden]{display:none!important}
+body{background:#171521}
+.preview-chat,.preview-player{box-sizing:border-box;width:min(760px,100%);margin:10px auto 14px;padding:10px 15px;border-radius:12px;background:#282432;color:#f5e9f9;font:14px/1.6 system-ui,sans-serif}
+.preview-chat p{margin:0 0 3px}
+#preview-opening{color:#d8b8ea;font-size:12px;margin-left:5px}
+.preview-player{background:#f2e6ff;color:#4b3657}
+.css-prof .stage{position:relative;height:clamp(230px,55vw,350px);overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#ffeef7,#f2e6ff 55%,#e6f0ff)}
+.css-prof .stage #pf-pose{display:block;width:100%;height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 8px 18px rgba(90,50,120,.17))}
+.css-prof .stage #pf-pose[data-local-upload]{width:calc(100% - 24px);height:calc(100% - 24px);margin:12px auto;object-position:center}
+.css-prof .plate{z-index:1}
+.css-prof .back{text-decoration:none}
+.css-prof .portrait-tools{padding-top:10px}
+.css-prof :is(.cell .v,.rows){overflow-wrap:anywhere;white-space:pre-wrap}
+.css-prof .cell .k,.css-prof .five .n{color:#745d87;font-size:11px}
+.css-prof .rows,.css-prof .apt{font-size:12px}
+.css-prof .profile-empty{margin:5px 0;font-size:12px;color:#614f76}
+.css-prof[data-portrait-empty] .stage img,[data-hud-portrait][data-portrait-empty] .stage img{visibility:hidden}
+</style><style>:root{--tavern-bg:#14121c;--tavern-text:#f8edf7;--tavern-muted:#cdbbd3;--tavern-line:#53405b;--tavern-panel:#241e2e;--tavern-accent:#f7acd8;--tavern-focus:#ffd5ee}
+html{background:var(--tavern-bg)}
+body{background:radial-gradient(ellipse at 50% 0,#312238 0,transparent 65%) var(--tavern-bg)!important}
+:is(a,button,select,textarea,input):focus-visible{outline:2px solid #bb568c;outline-offset:3px}
+.tavern-top{max-width:900px;margin:6px auto 12px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 14px;border:1px solid var(--tavern-line);border-radius:12px;background:var(--tavern-panel);color:var(--tavern-text);font:500 14px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+.tavern-top a{color:var(--tavern-accent);text-underline-offset:3px}.tavern-top strong{margin-right:auto}.tavern-top a[aria-current]{color:var(--tavern-text);font-weight:750}
+.entry-mode{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin:12px 0;color:#522c4a;font-size:14px}
+.entry-mode label{display:flex;gap:6px;align-items:center;cursor:pointer}.entry-mode input{appearance:auto;position:static;width:auto;height:auto;opacity:1;accent-color:#97416e}
+.conversation{box-shadow:0 12px 45px #100c1855;border-color:var(--tavern-line)}
+.conversation .player-card{background:linear-gradient(110deg,#3b2b44,#2e3046)}
+.conversation nav{justify-content:flex-start;flex-wrap:wrap;color:var(--tavern-muted);gap:8px 18px}.conversation nav span{margin-right:auto;color:var(--tavern-text)}
+.conversation .bubble{padding:10px 11px}.conversation .bubble p+p{margin-top:.65em}
+.conversation .message-avatar{overflow:hidden}.conversation .message-avatar img{width:100%;height:100%;object-fit:cover;object-position:center top}
+.conversation .draft-actions>summary{cursor:pointer;color:var(--tavern-accent);font-size:13px;margin:3px 0}.conversation .draft-actions[open]>*+*{margin-top:5px}
+.conversation .note-strip{display:flex;gap:8px;align-items:center}
+.conversation .new-draft{font-size:12px}
+.conversation button:disabled{opacity:.62;cursor:default}
+.chat-tools{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.chat-tools .draft-actions{flex:1}
+.conversation .reply-import[open]{max-height:34dvh}
+.profile-source{margin:0 auto 10px;color:#664669;font:13px/1.45 system-ui,sans-serif}
+.race .action:focus-visible{outline-offset:3px}
+@media(max-width:560px){.tavern-top{gap:6px 12px;padding:8px 10px;font-size:13px}.tavern-top strong{flex-basis:100%}.conversation nav{gap:4px 11px;padding:6px 10px}.conversation .bubble{padding:8px 5px}}
+.tavern-top{box-sizing:border-box}
+.map-source{font:13px/1.5 system-ui,sans-serif}
+.map-preview .map-source{margin:6px 0}
+.tavern-summary-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.character-link{color:#773456;text-underline-offset:3px}
+.conversation .character-link{color:#f7acd8}
+.character-directory{color:#4a3250;font-size:13px}
+.character-directory summary{font-weight:750;cursor:pointer}
+.character-directory label,.character-directory output{display:block;margin:7px 0 3px}
+.character-directory input{box-sizing:border-box;width:100%;padding:7px;border:1px solid #ad8aad;border-radius:8px;font:inherit}
+.character-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px;max-height:225px;overflow:auto}
+.character-list a{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 5px;border-radius:7px;background:#f5eafa;overflow-wrap:anywhere}
+.character-thumb{position:relative;flex:0 0 28px;height:28px;display:grid;place-items:center;overflow:hidden;border-radius:7px;background:#e9d8f2;text-decoration:none}
+.character-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.css-prof .stage.no-character-portrait{display:flex;align-items:center;gap:12px;height:auto;min-height:84px;padding:12px 14px}
+.css-prof .stage.no-character-portrait #pf-pose{display:none}
+.css-prof .stage.no-character-portrait .plate{position:static;margin-right:auto;order:-1;overflow-wrap:anywhere}
+.profile-portrait-placeholder{flex:none;display:flex;align-items:center;gap:7px;color:#664669;font-size:12px;font-weight:700}
+.profile-portrait-initial{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#e6d6f1;color:#513e65;font-size:16px}
+#pf-bonds{display:block;white-space:pre-wrap}
+
+/* Shared visual language: indigo navigation, pink actions, warm paper for reference pages. */
+body{background:radial-gradient(ellipse at 18% 0,#392744 0,transparent 58%),radial-gradient(ellipse at 88% 18%,#252849 0,transparent 48%),var(--tavern-bg)!important}
+.tavern-top{padding:9px 13px;border-color:#5b4666;background:linear-gradient(125deg,#30253c,#211d30);box-shadow:0 10px 24px #100c184d}
+.tavern-top a,.conversation nav a{padding:3px 8px;border-radius:6px;text-decoration:none}
+.tavern-top a:hover,.conversation nav a:hover,.tavern-top a[aria-current]{background:#bb82b52a}
+.conversation{background:#211c2c;border-radius:20px;box-shadow:0 18px 65px #0e0b15a0}
+.conversation .player-card{padding:14px 16px;background:linear-gradient(116deg,#44304c,#34324e 75%,#2d3450);border-bottom:1px solid #55425d}
+.player-card .in{border:1px solid #ffdcf1;box-shadow:0 0 0 3px #f4a8cc24}
+.player-info h1{font-size:20px;margin-block:3px}
+.player-info #energy-meter{display:block;width:min(100%,112px);height:5px;margin:5px 0 0;border:0;border-radius:6px;overflow:hidden;background:#211b2e}
+#energy-meter::-webkit-progress-bar{background:#211b2e}
+#energy-meter::-webkit-progress-value{background:linear-gradient(90deg,#d478af,#a1e2ca)}
+#energy-meter::-moz-progress-bar{background:#b6dfcf}
+.conversation .profile-link{padding:5px 8px;border:1px solid #be89b378;border-radius:8px;text-decoration:none;text-align:center}
+.conversation .player-stats{gap:6px}
+.conversation .player-stats div{padding:5px 2px;background:#1f192cbb;border-radius:8px}
+.conversation nav{background:#262033;padding-block:6px}
+.conversation .chat-meta{padding-top:8px}
+.conversation #messages{padding:12px clamp(8px,2.7vw,22px) 15px;scrollbar-color:#775985 transparent}
+.conversation .bubble{margin:0 0 9px;border:1px solid #493a53;border-radius:12px;background:#292336;line-height:1.55}
+.conversation .bubble.player{background:#392942;border-color:#694c6d}
+.conversation .message-avatar{border:1px solid #8e6c997c;background:#49385c}
+.conversation b{letter-spacing:.03em}
+.conversation #compose{background:linear-gradient(120deg,#30243a,#282237);border-color:#5c4763}
+.conversation textarea{background:#201a2a;border-color:#745781}
+.conversation button[type=submit]{background:linear-gradient(135deg,#ffc6e7,#eca4ce);border-radius:9px}
+.scene-chips{display:flex;flex-wrap:wrap;gap:4px 7px;margin:4px 0 8px}
+.scene-chips span{font-size:11px;color:#dbe5ff;background:#303450;border:1px solid #676786;border-radius:20px;padding:2px 8px;overflow-wrap:anywhere}
+.translation-fold{display:inline-block;margin:4px 0 1px;color:#ddd1f5;font-size:.82em}
+.translation-fold summary{cursor:pointer;color:#d6c3ef}
+.translation-fold p{border-left:2px solid #a48ac3;padding-left:9px}
+.tone-louder{font-size:1.16em;font-weight:780}.tone-softer{font-size:.87em;color:#e3cce4}.tone-strike{text-decoration-color:#f0a3ce}.tone-mark{color:#f5c2e6}
+.story-break{border:0;border-top:1px dashed #84678e;margin:12px 0}
+.css-prof,.board,.map-preview .screen,.umaL,.umaR,.up{box-shadow:0 16px 42px #120e1c66}
+.css-prof .bar,.board header{background:linear-gradient(125deg,#fae5f1,#e8e4fa 65%,#e0eafa)}
+.css-prof .sec h3{font-size:12px;color:#9b376c}.css-prof .cell .k{font-size:10px;color:#715a81}
+.css-prof .cell .v{overflow-wrap:anywhere}.css-prof .rows{font-size:12px}
+.css-prof .profile-source{padding-inline:14px}
+.character-list a:hover{background:#edd9f5}.character-list a{min-height:36px}
+.race{border-color:#e4d7ed}.race .action{background:#763b76}.race .action:hover{background:#58285c}
+@media(max-width:670px){.conversation .player-card{padding:9px 10px}.conversation .player-card .in{width:42px;height:42px}.player-info h1{font-size:17px}.conversation .player-stats{gap:4px}}
+@media(max-width:430px){.conversation{border-radius:13px}.conversation nav a{padding:3px 4px}.conversation .player-stats dt{font-size:10px}}
+
+/* Character dossiers and conversation share the same plum and rose palette. */
+[data-full-profile].css-prof{--paper:#fbf8fc;--profile-line:#e9dfed;--profile-ink:#32243f;--profile-muted:#6d5777;max-width:660px;margin:12px auto 28px;background:var(--paper);color:var(--profile-ink);border:1px solid #ebdbf0;border-radius:22px;box-shadow:0 20px 60px #100a1bb0}
+.css-prof[data-full-profile] .bar{padding:16px clamp(14px,4vw,25px);background:linear-gradient(112deg,#fff1f7,#f1eafb 66%,#e9edf9)}
+.profile-heading{display:grid;gap:3px}
+.profile-kicker{color:#76577e;font-size:11px;font-weight:650;letter-spacing:.11em}
+.css-prof[data-full-profile] .bar .t{font-size:21px;letter-spacing:.04em}
+.css-prof[data-full-profile] .bar .back{padding:7px 12px;font:650 13px/1.35 system-ui,sans-serif;color:#654678;border:1px solid #dfd0e9;border-radius:9px;white-space:nowrap}
+.css-prof[data-full-profile] .stage:not(.no-character-portrait){isolation:isolate;background:radial-gradient(ellipse at 50% 40%,#fff5fb 4%,#f2e7fa 52%,#e8ebfa 100%)}
+.css-prof[data-full-profile] .stage:not(.no-character-portrait)::before{content:"";position:absolute;inset:12% 0 0;z-index:-1;background:repeating-radial-gradient(circle at 50% 63%,transparent 0 52px,#fff8 53px 54px,transparent 55px 79px);mask-image:linear-gradient(transparent,#000 70%);pointer-events:none}
+.css-prof[data-full-profile] .plate{left:clamp(12px,4vw,24px);bottom:14px;padding:8px 14px;background:linear-gradient(125deg,#973d76,#754181);border:1px solid #ffffff70;box-shadow:0 4px 16px #59265246}
+.css-prof[data-full-profile] .plate .nm{font-size:21px;line-height:1.2}
+.css-prof[data-full-profile] .plate .en{margin-top:4px;font-size:11px;line-height:1.3}
+.css-prof[data-full-profile] .stage.no-character-portrait{background:linear-gradient(110deg,#f5e8f4,#edf0f9);padding-inline:clamp(12px,4vw,24px)}
+.css-prof[data-full-profile] .sec{padding:15px clamp(14px,4vw,25px);border-top:1px solid var(--profile-line)}
+.css-prof[data-full-profile] .sec h3{display:flex;align-items:center;gap:8px;margin-bottom:10px;color:#79456e;font-size:14px;letter-spacing:.06em}
+.css-prof[data-full-profile] .sec h3::before{content:"";width:4px;height:13px;border-radius:3px;background:#b36494}
+.css-prof[data-full-profile] :is(.grid2,.five){gap:8px}
+.css-prof[data-full-profile] .cell,.css-prof[data-full-profile] .five .it{padding:8px 10px;border-color:var(--profile-line);background:#fff}
+.css-prof[data-full-profile] .cell .k,.css-prof[data-full-profile] .five .n{color:var(--profile-muted);font-size:11px;line-height:1.35}
+.css-prof[data-full-profile] .cell .v{margin-top:4px;font-size:14px;font-weight:730}
+.css-prof[data-full-profile] .five .it{padding-inline:2px}
+.css-prof[data-full-profile] .five .v{font-size:16px;font-variant-numeric:tabular-nums}
+.css-prof[data-full-profile] .apt .k{width:auto;min-width:3.5em}
+.css-prof[data-full-profile] .apt .g{font-size:11px}
+.css-prof[data-full-profile] .rows{font-size:13px;line-height:1.55}
+.css-prof[data-full-profile] .profile-source{margin:0;padding:10px clamp(14px,4vw,25px);color:var(--profile-muted);font-size:12px;line-height:1.6}
+.css-prof[data-full-profile] .portrait-tools{padding-inline:clamp(14px,4vw,25px)}
+.css-prof[data-full-profile] .portrait-tools button:hover,.css-prof[data-full-profile] .bar .back:hover{background:#f7ecfa}
+.css-prof[data-full-profile] .character-directory{background:#f8f2fa}
+.character-directory summary{width:fit-content;color:#61406d}
+.character-directory input{color:#3a2547;background:#fff;border-color:#cfb9da;padding:8px 10px}
+.character-directory output{color:#695173;font-size:12px}
+.character-directory .character-list{gap:7px;padding:3px}
+.character-directory .character-list a{min-height:40px;padding:4px 7px;background:#fff;border:1px solid #e8dced;text-decoration:none}
+.character-directory .character-list a:hover,.character-directory .character-list a[aria-current]{background:#f1dff2;border-color:#c49bc8}
+
+.conversation .player-card{background:linear-gradient(120deg,#492f4b,#332c49 66%,#2d3853)}
+.conversation .player-stats div{border-top-color:var(--stat-color);background:#211b30d9}
+.conversation .profile-link:hover,.conversation .profile-link:focus-visible{background:#e8a9d626}
+.conversation nav{border-color:#49394f}
+.conversation .chat-meta{padding-bottom:4px}
+.conversation .bubble{gap:10px;padding:12px clamp(8px,2vw,14px);border-color:#4b3b57}
+.conversation .bubble.player{border-color:#765474}
+.conversation .bubble p+p{margin-top:.7em}
+.conversation .draft-actions>summary,.conversation .reply-import>summary{width:fit-content}
+.conversation .draft-actions>summary:hover,.conversation .reply-import>summary:hover{color:#fff1fe}
+.conversation #compose textarea::placeholder{color:#c3b0cd}
+.conversation #compose button[type=submit]:hover{background:#ffd4ee}
+@media(max-width:400px){
+  [data-full-profile].css-prof{margin-top:6px;border-radius:16px}
+  .css-prof[data-full-profile] .bar .t{font-size:19px}
+  .css-prof[data-full-profile] .plate .nm{font-size:17px}
+  .css-prof[data-full-profile] .stage.no-character-portrait .plate{min-width:0}
+  .profile-portrait-placeholder{gap:5px}
+  .profile-portrait-initial{width:29px;height:29px}
+  .conversation .chat-meta{flex-wrap:wrap}
+}
+</style><style>/* Match the training journal: pale rose, cool blue, and readable plum ink. */
+:root {
+  color-scheme: light;
+  --page-ink: #41354f;
+  --page-muted: #6a5876;
+  --page-link: #844269;
+  --page-line: #e7dbea;
+  --page-paper: #fffcfe;
+  --page-wash: linear-gradient(130deg,#fff1f7,#f6f0fc 51%,#eaf4ff);
+  --page-shadow: 0 12px 30px #77689718;
+  color: var(--page-ink);
+  background: #f0f3fb;
+}
+body {
+  background: radial-gradient(ellipse at 12% 0,#ffe9f3,transparent 58%),
+    radial-gradient(ellipse at 95% 16%,#e4f0ff,transparent 56%),#f7f5fb !important;
+}
+.tavern-top {
+  background: var(--page-wash);
+  color: var(--page-ink);
+  border-color: var(--page-line);
+  box-shadow: var(--page-shadow);
+}
+.tavern-top a,.conversation nav a {color:var(--page-link)}
+.tavern-top a:hover,.conversation nav a:hover,.tavern-top a[aria-current] {
+  background:#f2ddeb;color:#673453;
+}
+.preview-chat,.preview-player,.chat-preview-label {
+  background:var(--page-wash);
+  color:var(--page-ink);
+  border:1px solid var(--page-line);
+}
+#preview-opening {color:var(--page-muted)}
+:is(.css-prof,.board,.map-preview .screen,.umaL,.umaR,.up,.app) {
+  box-shadow:var(--page-shadow);
+}
+[data-full-profile].css-prof {box-shadow:var(--page-shadow)}
+.css-prof[data-full-profile] .plate {
+  background:linear-gradient(120deg,#fbd0e5,#f6ddf1);color:#62334f;
+  border-color:#fff;box-shadow:0 4px 14px #85517c29;
+}
+.css-prof[data-full-profile] .plate .en {color:#624763;opacity:1}
+.board {background:var(--page-paper);border:1px solid var(--page-line)}
+.board header,.map-preview .map-header {background:var(--page-wash);border-color:var(--page-line)}
+.board .badge,.board .empty {background:#f2edf7;color:#61466b}
+.board .race .action,
+.map-preview .place-visit {
+  background:#f9d8e9;color:#692d50;border:1px solid #e8bdd4;
+}
+.board .race .action:hover,.map-preview .place-visit:hover {background:#f5c5df}
+
+.conversation {
+  color:var(--page-ink);background:var(--page-paper);
+  border-color:var(--page-line);box-shadow:var(--page-shadow);
+}
+.conversation .player-card {background:var(--page-wash);border-color:var(--page-line)}
+.conversation .player-card .in {background:#f9dfec;border-color:#fff;box-shadow:0 0 0 2px #eacde2}
+.conversation :is(.player-info p,.player-info .eyebrow,.chat-meta,.preview-label,.message-actions,#card-setup) {color:var(--page-muted)}
+.conversation #player-assigned {color:#795036}
+.conversation .profile-link {color:var(--page-link);background:#fffafdc9;border-color:#e4cddd}
+.conversation .profile-link:hover,.conversation .profile-link:focus-visible {background:#f9e3ef}
+.conversation .player-stats div {background:#fff;border:1px solid var(--page-line);border-top:2px solid var(--stat-color)}
+.conversation .player-stats div:nth-child(1){--stat-color:#70bee4;--stat-ink:#235b78}
+.conversation .player-stats div:nth-child(2){--stat-color:#ed8e9e;--stat-ink:#883a54}
+.conversation .player-stats div:nth-child(3){--stat-color:#eeb275;--stat-ink:#784321}
+.conversation .player-stats div:nth-child(4){--stat-color:#d994c0;--stat-ink:#773b6b}
+.conversation .player-stats div:nth-child(5){--stat-color:#7ac8a5;--stat-ink:#286448}
+.conversation .player-stats :is(dt,small) {color:var(--page-muted)}
+.conversation .player-stats dd {color:var(--stat-ink,var(--page-ink))}
+.conversation #energy-meter,.conversation #energy-meter::-webkit-progress-bar {background:#e8dfef}
+.conversation nav {background:#fdf7fc;border-color:var(--page-line);color:var(--page-muted)}
+.conversation nav span {color:var(--page-ink)}
+.conversation #messages {
+  background:linear-gradient(180deg,#fdfbfe,#f2f7ff);
+  scrollbar-color:#c3a9cc transparent;
+}
+.conversation .bubble {background:#fff;border-color:#e8dfea;box-shadow:0 3px 9px #6550720d}
+.conversation .bubble.player {background:#fff1f7;border-color:#edd3e1}
+.conversation .message-avatar {background:#eae0f5;color:#613f7b;border-color:#dbcbe9}
+.conversation .player .message-avatar {background:#f5dae7;color:#713d5b;border-color:#eac3d7}
+.conversation .bubble b,.conversation .character-link {color:var(--page-link)}
+.conversation #compose {background:var(--page-wash);border-color:var(--page-line)}
+.conversation :is(button,select,textarea) {color:var(--page-ink);background:#fff;border-color:#d6c3df}
+.conversation #compose textarea::placeholder {color:#796985}
+.conversation :is(.message-actions button,.shortcuts button):hover {background:#f3e5f6}
+.conversation #compose button[type=submit] {
+  background:linear-gradient(130deg,#f9cde4,#f2bbd8);color:#5d2949;
+  border:1px solid #e9b5d1;
+}
+.conversation #compose button[type=submit]:hover {background:#f5bfdd}
+.conversation :is(.draft-actions,.reply-import,.story-module,.translation-fold)>summary,
+.conversation :is(.draft-actions,.reply-import)>summary:hover {color:var(--page-link)}
+.conversation :is(.story-module,.inline-race) {background:#f3eaf7;border-color:#c399cb}
+.conversation .scene-chips span {background:#edf4ff;border-color:#d0def0;color:#3e5878}
+.conversation :is(.translation-fold,.tone-softer,.tone-mark,.draft-note) {color:#675079}
+.conversation .error {color:#982f54}
+</style>
+<style>
+#uma-fs-toggle{position:fixed;top:8px;right:10px;z-index:2147483646;padding:5px 10px;border:1px solid #e3c9de;border-radius:8px;background:#fff9;color:#59445f;font:700 12px/1.4 system-ui;cursor:pointer;backdrop-filter:blur(8px)}
+</style>
+</head><body class="uma-layout"><nav class="tavern-top" aria-label="对话辅助页面" data-tavern-nav hidden></nav><!-- 酒馆消息：个人档案（立绘按名字匹配，不认识的从随机图库挑） -->
+<style>
+.css-prof{max-width:448px;margin:0 auto;border-radius:18px;overflow:hidden;background:#fdf9ff;
+  box-shadow:0 18px 40px rgba(0,0,0,.4);font-family:system-ui,"Microsoft YaHei",sans-serif;position:relative}
+.css-prof .bar{display:flex;align-items:center;gap:8px;padding:10px 14px;
+  background:linear-gradient(160deg,#fff5fa,#f3e8ff 55%,#e8f0ff)}
+.css-prof .bar .t{font-size:16px;font-weight:900;color:#3b2a4a;letter-spacing:2px}
+.css-prof .bar .back{margin-left:auto;font:800 10.5px inherit;color:#6d4f86;background:#fff;border:1px solid #eadff3;
+  border-radius:20px;padding:4px 10px;cursor:pointer}
+.css-prof .plate{position:absolute;left:12px;bottom:10px;background:linear-gradient(180deg,#ff7fb4,#f0559a);
+  color:#fff;padding:6px 14px 7px;border-radius:10px;box-shadow:0 4px 12px rgba(220,70,140,.35)}
+.css-prof .plate .nm{font-size:18px;font-weight:900;letter-spacing:1px}
+.css-prof .plate .en{font-size:8.5px;font-weight:700;opacity:.9}
+.css-prof .sec{padding:10px 14px;border-top:1px dashed #eadff3}
+.css-prof .sec h3{margin:0 0 8px;font-size:11px;font-weight:900;color:#c0306e;letter-spacing:2px}
+.css-prof .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.css-prof .cell{background:#fff;border:1px solid #f0e4f5;border-radius:10px;padding:6px 9px}
+.css-prof .cell .k{font-size:8.5px;color:#a08db2;font-weight:800}
+.css-prof .cell .v{font-size:12px;font-weight:900;color:#3f3050;margin-top:1px}
+.css-prof .five{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.css-prof .five .it{text-align:center;background:#fff;border:1px solid #f0e4f5;border-radius:9px;padding:5px 2px}
+.css-prof .five .n{font-size:8px;color:#8a7a9c;font-weight:800}
+.css-prof .five .v{font-size:13px;font-weight:900}
+.css-prof .five .v small{font-size:7px;opacity:.75}
+.css-prof .apt{display:grid;gap:4px;font-size:9px}
+.css-prof .apt .row{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.css-prof .apt .k{width:28px;color:#8a7a9c;font-weight:800}
+.css-prof .apt .g{font-weight:900;border-radius:5px;padding:1px 5px;font-size:8.5px;background:#eaf8e4;color:#2f6a2f}
+.css-prof .rows{display:grid;gap:4px;font-size:9.5px;color:#4a3a5a}
+.css-prof .rows .r{display:flex;gap:6px}
+.css-prof .rows .k{width:40px;color:#8a7a9c;font-weight:800;flex:none}
+</style>
+<div class="css-prof" data-full-profile>
+  <div class="bar"><div class="profile-heading"><span class="profile-kicker">特雷森学园 · 资料室</span><span class="t">个人档案</span></div><a class="back" href="chat.html">‹ 返回对话</a></div>
+  <div class="stage">
+    <img id="pf-pose" alt="">
+    <div id="pf-portrait-placeholder" class="profile-portrait-placeholder" hidden>
+      <span class="profile-portrait-initial" aria-hidden="true"></span><span id="pf-portrait-note">暂无立绘</span>
+    </div>
+    <div class="plate"><div class="nm" id="pf-name">—</div><div class="en" id="pf-en"></div></div>
+  </div>
+  <div class="portrait-tools">
+    <button type="button" data-portrait-open>更换立绘</button><span data-portrait-caption></span>
+    <span class="portrait-sr" role="status" data-portrait-feedback></span>
+  </div>
+  <dialog class="portrait-dialog" data-portrait-dialog aria-labelledby="portrait-title">
+    <div class="portrait-heading">
+      <h2 id="portrait-title">更换立绘</h2>
+      <button type="button" data-portrait-close>关闭</button>
+    </div>
+    <div class="portrait-filters">
+      <input type="search" aria-label="搜索立绘" placeholder="搜索角色名或编号" autofocus>
+      <select aria-label="立绘分类">
+        <option value="">全部分类</option><option>马娘</option><option>官方胜负服</option><option>动画官方角色图</option><option>动漫男</option>
+        <option>动漫女</option><option>路人剪影</option><option>马娘改色</option>
+      </select>
+    </div>
+    <div class="portrait-filters portrait-actions">
+      <label>上传本地图片<input type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <button type="button" data-portrait-reset>恢复自动</button>
+    </div>
+    <p data-portrait-count></p>
+    <div class="portrait-grid" data-portrait-grid></div>
+    <p role="status" data-portrait-status></p>
+  </dialog>
+
+  <p id="pf-source" class="profile-source"></p><div class="sec"><h3>资料</h3><div class="grid2" id="pf-info"></div></div>
+  <div class="sec"><h3>属性</h3><div class="five" id="pf-five"></div></div>
+  <div class="sec"><h3>适性</h3><div class="apt" id="pf-apt"></div></div>
+  <div class="sec" id="records"><h3>战绩</h3><div class="grid2" id="pf-record"></div></div>
+  <div class="sec"><h3>关系</h3><div class="rows" id="pf-bonds"></div></div>
+  <div class="sec"><h3>已学技能</h3><div class="rows" id="pf-skills"></div></div>
+</div>
+<script>(function () {
+  'use strict';
+
+  const storageKey = 'uma-tavern-full-v1';
+  const handoffKey = 'run';
+  const fileKey = 'uma-tavern-file-session:';
+  const resumeKey = 'uma-tavern-resume:'+new URL('.',window.umaLocation.href).pathname;
+  const pages = new Set(['index.html', 'hud.html', 'profile.html', 'detail-standalone.html', 'map.html', 'pages.html', 'chat.html', 'races.html']);
+  const initial = Object.freeze({ version: 2, started: false, name: '', role: '马娘', opening: 0, time: '', place: '', action: '', moodText: '', energy: 82, speed: 82, stamina: 65, power: 71, guts: 48, wisdom: 76, day: 0, fans: 0, wins: 0, races: 0, totalWins: 0, streak: 0, raceLog: Object.freeze([]), finish: null, note: '', updated: 0 });
+  const victory = Object.freeze({ place: 1, fans: 12000, time: '1:58.6', final: '34.2', margin: '2.1', prize: '1.1亿' });
+  const third = Object.freeze({ place: 3, fans: 3200, time: '1:59.5', final: '35.1', margin: '1.4', prize: '2400万' });
+  let storageAvailable = true;
+
+  function bounded(value, fallback, min, max) {
+    return Number.isSafeInteger(value) ? Math.min(max, Math.max(min, value)) : fallback;
+  }
+
+  function normalize(value = {}) {
+    if (!value || typeof value !== 'object') return { ...initial };
+    const clean = (v, n = 200) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+    const next = { ...initial, started: value.started === true, opening: bounded(value.opening, 0, 0, 6), updated: bounded(value.updated, 0, 0, Number.MAX_SAFE_INTEGER) };
+    next.cardMode = value.cardMode === true;
+    next.liveMode = value.liveMode === true;
+    next.composeDraft = clean(value.composeDraft,160);
+    next.cardBase = value.cardBase && typeof value.cardBase === 'object' && !Array.isArray(value.cardBase) ? value.cardBase : null;
+    for (const key of ['name','time','place','action','moodText','note','source','trainer','skills','bonds','record','pose','timeline','openingLabel','greeting']) next[key] = clean(value[key], key === 'greeting' ? 2400 : key === 'note' ? 900 : 200);
+    next.role = clean(value.role) || initial.role;
+    for (const key of ['speed','stamina','power','guts','wisdom']) next[key] = bounded(value[key], next.cardBase ? null : initial[key], 0, 9999);
+    next.energy = bounded(value.energy, next.cardBase ? null : initial.energy, 0, 100);
+    for (const key of ['fans','races','totalWins','wins','streak','day']) next[key] = bounded(value[key], next.cardBase && key !== 'day' ? null : 0, 0, 999999999);
+    next.raceLog = (Array.isArray(value.raceLog) ? value.raceLog : []).filter(r => r && typeof r.title === 'string' && Number.isSafeInteger(r.place) && r.place > 0).map(r => ({
+      ...Object.fromEntries(['title','course','date','time','final','margin','prize','story','grade'].map(k => [k,clean(r[k])])),
+      place: bounded(r.place, 1, 1, 30), fans: bounded(r.fans, null, 0, 10000000)
+    }));
+    next.finish = next.raceLog[0] || null;
+    for (const key of ['energyCondition','careerStage','classroom','dorm','money','outfit','goal','tactics','inventory','surface','distance','talent','awakening','assigned','assignedMood']) {
+      next[key] = clean(value[key], 400);
+    }
+    next.statusKind = ['uma','staff'].includes(value.statusKind) ? value.statusKind : '';
+    for (const [key,cap] of [['insight',100],['guidance',100],['fitness',80],['assignedFans',999999999]]) {
+      next[key] = Number.isSafeInteger(value[key]) ? bounded(value[key],0,0,cap) : null;
+    }
+    next.statExp = Object.fromEntries(['speed','stamina','power','guts','wisdom','insight','guidance','fitness']
+      .filter(key=>Number.isSafeInteger(value.statExp?.[key]))
+      .map(key=>[key,bounded(value.statExp[key],0,0,99)]));
+    next.chatTurns = (Array.isArray(value.chatTurns) ? value.chatTurns : [])
+      .filter(turn => turn && typeof turn.player === 'string' && typeof turn.reply === 'string')
+      .map(turn => ({player:clean(turn.player,160),reply:clean(turn.reply,24000),
+        origin: ['card','pending'].includes(turn.origin) ? turn.origin : '',
+        replies: (Array.isArray(turn.replies) ? turn.replies : []).slice(0,5).map(r=>clean(r,24000)).filter(Boolean),
+        active: bounded(turn.active,0,0,Math.min(4,(turn.replies?.length||1)-1)),
+        modules: (Array.isArray(turn.modules)?turn.modules:[]).slice(0,15).filter(v=>v && typeof v==='object').map(v=>({label:clean(v.label,60),body:clean(v.body,24000)})),
+        choices: (Array.isArray(turn.choices)?turn.choices:[]).map(v=>clean(v,140)).filter(Boolean).slice(0,8),
+        location: {time:clean(turn.location?.time,180),place:clean(turn.location?.place,180)},
+        race: turn.race && ['赛前','赛中','赛果'].includes(turn.race.stage) ?
+          {stage:turn.race.stage,name:clean(turn.race.name,45),info:clean(turn.race.info,110),note:clean(turn.race.note,110)} : null}));
+    return next;
+  }
+
+  function parse(raw) {
+    if (!raw || raw.length > 4500000) return null;
+    try {
+      const value = JSON.parse(raw);
+      return value?.version === 2 && typeof value.started === 'boolean' && (value.energy===null || Number.isSafeInteger(value.energy)) ? normalize(value) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function readStorage() {
+    try {
+      return parse(sessionStorage.getItem(storageKey));
+    } catch {
+      storageAvailable = false;
+      return null;
+    }
+  }
+
+  function readURL() {
+    const raw = new URL(window.umaLocation.href).searchParams.get(handoffKey);
+    if (/^@[a-z\d-]{8,70}$/i.test(raw || '')) {
+      try { return parse(localStorage.getItem(fileKey+raw)); } catch { return null; }
+    }
+    return parse(raw);
+  }
+
+  function readHistory() {
+    return parse(window.umaHistory.state?.umaRun);
+  }
+
+  function needsHandoff() {
+    return window.umaLocation.protocol === 'file:' || !storageAvailable;
+  }
+
+  let state = { ...initial };
+  let latestRef = '';
+  try { if(window.umaLocation.pathname.endsWith('/index.html') || window.umaLocation.pathname.endsWith('/')) latestRef=localStorage.getItem(resumeKey)||''; } catch {}
+  const previousRef = new URL(window.umaLocation.href).searchParams.get(handoffKey) || latestRef;
+  const runRef = /^@[a-z\d-]{8,70}$/i.test(previousRef || '') ? previousRef : '@'+crypto.randomUUID();
+  const stored = readStorage();
+  const handedOff = readURL();
+  if (stored) state = stored;
+  if (!handedOff && latestRef) {
+    try {const resume=parse(localStorage.getItem(fileKey+runRef));if(resume && resume.updated>state.updated)state=resume;} catch {}
+  }
+  if (needsHandoff() || !stored) {
+    for (const candidate of [handedOff, readHistory()]) {
+      if (candidate && candidate.updated >= state.updated) state = candidate;
+    }
+  }
+
+  function writeStorage() {
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      storageAvailable = false;
+    }
+    if(needsHandoff()){
+      try {localStorage.setItem(fileKey+runRef,JSON.stringify(state));localStorage.setItem(resumeKey,runRef);}catch{}
+    }
+  }
+
+  function saveDraft(text) {
+    if(state.composeDraft===text)return;
+    state={...state,composeDraft:String(text).slice(0,160),updated:Math.max(Date.now(),state.updated+1)};
+    writeStorage();
+  }
+  function store(next, options = {}) {
+    state = normalize({ ...next, updated: Math.max(Date.now(), state.updated + 1) });
+    writeStorage();
+    if (needsHandoff() || options.hash !== undefined) {
+      const snapshot = { ...(window.umaHistory.state || {}), umaRun: JSON.stringify(state) };
+      const hash = options.replace && options.hash !== undefined ? options.hash : window.umaLocation.hash;
+      window.umaHistory.replaceState(snapshot, '', hash || window.umaLocation.href.split('#')[0]);
+      if (!options.replace && options.hash !== undefined) {
+        if (options.hash !== window.umaLocation.hash) window.umaHistory.pushState({ ...snapshot, umaFromRace: true }, '', options.hash);
+      }
+    }
+    window.dispatchEvent(new Event('uma-preview-state-change'));
+    return { ...state };
+  }
+
+  function href(path) {
+    if (!path || path.startsWith('#')) return path;
+    const url = new URL(path, window.umaLocation.href);
+    if (url.pathname.endsWith('/hud.html') && url.searchParams.has('visit')) url.pathname = url.pathname.replace(/hud\.html$/, 'chat.html');
+    if (url.protocol !== window.umaLocation.protocol || url.host !== window.umaLocation.host || !url.pathname.startsWith(new URL('.', window.umaLocation.href).pathname) || !pages.has(url.pathname.split('/').pop())) return path;
+    if (needsHandoff() && state.updated) {
+      const raw = JSON.stringify(state);
+      try {
+        localStorage.setItem(fileKey+runRef,raw);
+        url.searchParams.set(handoffKey,runRef);
+      } catch {
+        url.searchParams.set(handoffKey,raw);
+      }
+    }
+    return url.pathname.split('/').pop() + url.search + url.hash;
+  }
+
+  function mood(energy) {
+    if (energy >= 72) return '绝好调';
+    if (energy >= 35) return '好调';
+    return '疲惫';
+  }
+
+  function term(day) {
+    const month = 10 + Math.floor(day / 2);
+    return { year: 3 + Math.floor((month - 1) / 12), date: `${(month - 1) % 12 + 1}月 ${day % 2 ? '后半' : '前半'}` };
+  }
+
+  const format = new Intl.NumberFormat('zh-CN');
+  window.umaPreview = Object.freeze({ get: () => structuredClone(state), initial, victory, third, store, saveDraft, href, mood, term, format: value => format.format(value) });
+
+  function hydrate() {
+    const useHandoff = needsHandoff();
+    const fresh = [readStorage(), useHandoff ? readURL() : null, useHandoff ? readHistory() : null]
+      .filter(Boolean).sort((first, second) => second.updated - first.updated)[0];
+    if (fresh && fresh.updated > state.updated) {
+      state = fresh;
+      window.dispatchEvent(new Event('uma-preview-state-change'));
+    }
+  }
+
+  function decorateLinks() {
+    for (const link of document.querySelectorAll('a[href]')) {
+      const current = link.getAttribute('href');
+      if (link.hasAttribute('download') || !/^[a-z][a-z.-]*\.html(?:[?#]|$)/i.test(current)) continue;
+      const target = href(current);
+      if (target !== current) link.setAttribute('href', target);
+    }
+  }
+
+  if (handedOff && state === handedOff) writeStorage();
+  document.addEventListener('DOMContentLoaded', decorateLinks);
+  window.addEventListener('uma-preview-state-change', decorateLinks);
+  window.addEventListener('pageshow', hydrate);
+  window.addEventListener('popstate', hydrate);
+})();
+</script>
+<script>(() => {
+  const origin = window.origin;
+  const inFrame = parent !== window && window.umaLocation.protocol !== 'file:';
+  const pending = new Map();
+  let serial = 0, info = null, last = '', polling = false;
+  function call(method, payload) {
+    const id = ++serial;
+    return new Promise((resolve,reject) => {
+      const timer = setTimeout(() => { pending.delete(id); reject(Error('酒馆连接超时，请确认已启用酒馆助手。')); }, ['setup','send','retry'].includes(method) ? 240000 : 5000);
+      pending.set(id,{resolve,reject,timer});
+      parent.postMessage({umaFull:1,id,method,payload},origin);
+    });
+  }
+  addEventListener('message', e => {
+    if (e.source !== parent || e.origin !== origin || e.data?.umaFull !== 1) return;
+    const item = pending.get(e.data.id); if (!item) return;
+    pending.delete(e.data.id); clearTimeout(item.timer);
+    e.data.error ? item.reject(Error(e.data.error)) : item.resolve(e.data.result);
+  });
+  function base(setup) {
+    return Object.fromEntries(['name','role','place','time','energy','speed','stamina','power','guts','wisdom'].filter(k => setup[k] !== '' && setup[k] != null).map(k=>[k,setup[k]]));
+  }
+  function apply(data) {
+    if (info && info.chatId!==data.chatId) { window.umaLocation.replace('index.html'); return; }
+    info=data;
+    if (!data.setup) {
+      if(window.umaPreview.get().liveMode)window.umaPreview.store(window.umaPreview.initial);
+      window.dispatchEvent(new Event('uma-live-sync'));
+      return;
+    }
+    const hash=JSON.stringify([data.setup,data.messages,data.generating]);
+    if (hash===last) return;
+    const p=window.umaPreview, initial=base(data.setup), turns=[];
+    const openingIndex=data.messages.findLastIndex(row=>row.setup);
+    for (const row of data.messages.slice(Math.max(0,openingIndex))) {
+      if (row.role==='user') turns.push({player:row.setup?'':row.text,reply:'',origin:'pending'});
+      if (row.role!=='assistant' || !row.text) continue;
+      const tail=turns.at(-1);
+      const reply={replies:[row.text],active:0};
+      if (tail?.origin==='pending' && !tail.replies) Object.assign(tail,reply);
+      else turns.push({player:'',reply:'',...reply});
+    }
+    const snapshot={...p.get(),...data.setup,liveMode:true,cardMode:true,cardBase:initial,started:true};
+    p.store(umaTranscript.replay(snapshot,turns));
+    last=hash;
+    window.dispatchEvent(new Event('uma-live-sync'));
+  }
+  const api={
+    embedded:inFrame, get connected(){return Boolean(info);},
+    get current(){return info;},
+    async refresh() {const data=await call('read'); apply(data); return data;},
+    async start(setup) {
+      await call('setup',setup);
+      window.umaLocation.assign('chat.html');
+    },
+    async send(text) {await call('send',{text}); await api.refresh();},
+    async retry() {await call('retry'); await api.refresh();},
+  };
+  window.umaLive=Object.freeze(api);
+  if (!inFrame) return;
+  const near=() => document.querySelector('#live-connection');
+  const refresh = async () => {
+    if (polling) return;
+    polling=true;
+    try {const data=await api.refresh();
+      if (near()) near().textContent='已连接酒馆 · 当前角色会话';
+      if (!data.setup && !window.umaLocation.pathname.endsWith('/index.html')) window.umaLocation.replace('index.html');
+    } catch (error) {
+      if (near()) near().textContent=error.message;
+    } finally {polling=false;}
+  };
+  addEventListener('pageshow',refresh);
+  setInterval(refresh,2000);
+})();
+</script>
+<script>/* Generated from the provided portrait pack. */
+window.umaPortraitCatalog = Object.freeze(
+[{"id":"万籁争鸣","name":"万籁争鸣","group":"马娘","file":"uma-1"},
+{"id":"东商变革","name":"东商变革","group":"马娘","file":"uma-2"},
+{"id":"东海帝王","name":"东海帝王","group":"马娘","file":"uma-3"},
+{"id":"东瀛佐敦","name":"东瀛佐敦","group":"马娘","file":"uma-4"},
+{"id":"中山庆典","name":"中山庆典","group":"马娘","file":"uma-5"},
+{"id":"丸善斯基","name":"丸善斯基","group":"马娘","file":"uma-6"},
+{"id":"乐透心","name":"乐透心","group":"马娘","file":"uma-7"},
+{"id":"也文摄辉","name":"也文摄辉","group":"马娘","file":"uma-8"},
+{"id":"优秀素质","name":"优秀素质","group":"马娘","file":"uma-9"},
+{"id":"八重无敌","name":"八重无敌","group":"马娘","file":"uma-10"},
+{"id":"凯斯奇迹","name":"凯斯奇迹","group":"马娘","file":"uma-11"},
+{"id":"凯旋芭蕾","name":"凯旋芭蕾","group":"马娘","file":"uma-12"},
+{"id":"创世驹","name":"创世驹","group":"马娘","file":"uma-13"},
+{"id":"创升","name":"创升","group":"马娘","file":"uma-14"},
+{"id":"北方飞翔","name":"北方飞翔","group":"马娘","file":"uma-15"},
+{"id":"北港火山","name":"北港火山","group":"马娘","file":"uma-16"},
+{"id":"北部玄驹","name":"北部玄驹","group":"马娘","file":"uma-17"},
+{"id":"千明代表","name":"千明代表","group":"马娘","file":"uma-18"},
+{"id":"双涡轮","name":"双涡轮","group":"马娘","file":"uma-19"},
+{"id":"吉兆","name":"吉兆","group":"马娘","file":"uma-20"},
+{"id":"名将怒涛","name":"名将怒涛","group":"马娘","file":"uma-21"},
+{"id":"吾妻","name":"吾妻","group":"马娘","file":"uma-22"},
+{"id":"唯独爱你","name":"唯独爱你","group":"马娘","file":"uma-23"},
+{"id":"圣王光环","name":"圣王光环","group":"马娘","file":"uma-24"},
+{"id":"多旺达","name":"多旺达","group":"马娘","file":"uma-25"},
+{"id":"大和赤骥","name":"大和赤骥","group":"马娘","file":"uma-26"},
+{"id":"大拓太阳神","name":"大拓太阳神","group":"马娘","file":"uma-27"},
+{"id":"大树快车","name":"大树快车","group":"马娘","file":"uma-28"},
+{"id":"大森逊","name":"大森逊","group":"马娘","file":"uma-29"},
+{"id":"大鸣大放","name":"大鸣大放","group":"马娘","file":"uma-30"},
+{"id":"天狼星象征","name":"天狼星象征","group":"马娘","file":"uma-31"},
+{"id":"奇锐骏","name":"奇锐骏","group":"马娘","file":"uma-32"},
+{"id":"好歌剧","name":"好歌剧","group":"马娘","file":"uma-33"},
+{"id":"富士奇石","name":"富士奇石","group":"马娘","file":"uma-34"},
+{"id":"小林历奇","name":"小林历奇","group":"马娘","file":"uma-35"},
+{"id":"小栗帽","name":"小栗帽","group":"马娘","file":"uma-36"},
+{"id":"川上公主","name":"川上公主","group":"马娘","file":"uma-37"},
+{"id":"强击","name":"强击","group":"马娘","file":"uma-38"},
+{"id":"待兼福来","name":"待兼福来","group":"马娘","file":"uma-39"},
+{"id":"待兼诗歌剧","name":"待兼诗歌剧","group":"马娘","file":"uma-40"},
+{"id":"微光飞驹","name":"微光飞驹","group":"马娘","file":"uma-41"},
+{"id":"成田大进","name":"成田大进","group":"马娘","file":"uma-42"},
+{"id":"成田白仁","name":"成田白仁","group":"马娘","file":"uma-43"},
+{"id":"成田路","name":"成田路","group":"马娘","file":"uma-44"},
+{"id":"房一潘多拉","name":"房一潘多拉","group":"马娘","file":"uma-45"},
+{"id":"拜耶尔土耳其","name":"拜耶尔土耳其","group":"马娘","file":"uma-46"},
+{"id":"摩耶重炮","name":"摩耶重炮","group":"马娘","file":"uma-47"},
+{"id":"放声欢呼","name":"放声欢呼","group":"马娘","file":"uma-48"},
+{"id":"新光风","name":"新光风","group":"马娘","file":"uma-49"},
+{"id":"无声铃鹿","name":"无声铃鹿","group":"马娘","file":"uma-50"},
+{"id":"旺紫丁","name":"旺紫丁","group":"马娘","file":"uma-51"},
+{"id":"春乌拉拉","name":"春乌拉拉","group":"马娘","file":"uma-52"},
+{"id":"曼城茶座","name":"曼城茶座","group":"马娘","file":"uma-53"},
+{"id":"机伶金花","name":"机伶金花","group":"马娘","file":"uma-54"},
+{"id":"杏目","name":"杏目","group":"马娘","file":"uma-55"},
+{"id":"极峰","name":"极峰","group":"马娘","file":"uma-56"},
+{"id":"梦之旅","name":"梦之旅","group":"马娘","file":"uma-57"},
+{"id":"森林宝穴","name":"森林宝穴","group":"马娘","file":"uma-58"},
+{"id":"樱花千代王","name":"樱花千代王","group":"马娘","file":"uma-59"},
+{"id":"樱花桂冠","name":"樱花桂冠","group":"马娘","file":"uma-60"},
+{"id":"樱花进王","name":"樱花进王","group":"马娘","file":"uma-61"},
+{"id":"气槽","name":"气槽","group":"马娘","file":"uma-62"},
+{"id":"洛林军歌","name":"洛林军歌","group":"马娘","file":"uma-63"},
+{"id":"烈焰快驹","name":"烈焰快驹","group":"马娘","file":"uma-64"},
+{"id":"爱丽数码","name":"爱丽数码","group":"马娘","file":"uma-65"},
+{"id":"爱丽速子","name":"爱丽速子","group":"马娘","file":"uma-66"},
+{"id":"爱如往昔","name":"爱如往昔","group":"马娘","file":"uma-67"},
+{"id":"爱慕织姬","name":"爱慕织姬","group":"马娘","file":"uma-68"},
+{"id":"特别周","name":"特别周","group":"马娘","file":"uma-69"},
+{"id":"玉藻十字","name":"玉藻十字","group":"马娘","file":"uma-70"},
+{"id":"玫瑰帝国","name":"玫瑰帝国","group":"马娘","file":"uma-71"},
+{"id":"琵琶晨光","name":"琵琶晨光","group":"马娘","file":"uma-72"},
+{"id":"生野狄杜斯","name":"生野狄杜斯","group":"马娘","file":"uma-73"},
+{"id":"目白光明","name":"目白光明","group":"马娘","file":"uma-74"},
+{"id":"目白善信","name":"目白善信","group":"马娘","file":"uma-75"},
+{"id":"目白多伯","name":"目白多伯","group":"马娘","file":"uma-76"},
+{"id":"目白赖恩","name":"目白赖恩","group":"马娘","file":"uma-77"},
+{"id":"目白阿尔丹","name":"目白阿尔丹","group":"马娘","file":"uma-78"},
+{"id":"目白高峰","name":"目白高峰","group":"马娘","file":"uma-79"},
+{"id":"目白麦昆","name":"目白麦昆","group":"马娘","file":"uma-80"},
+{"id":"真弓快车","name":"真弓快车","group":"马娘","file":"uma-81"},
+{"id":"真机伶","name":"真机伶","group":"马娘","file":"uma-82"},
+{"id":"神业","name":"神业","group":"马娘","file":"uma-83"},
+{"id":"神威启示","name":"神威启示","group":"马娘","file":"uma-84"},
+{"id":"稻荷一","name":"稻荷一","group":"马娘","file":"uma-85"},
+{"id":"空中神宫","name":"空中神宫","group":"马娘","file":"uma-86"},
+{"id":"第一红宝石","name":"第一红宝石","group":"马娘","file":"uma-87"},
+{"id":"米浴","name":"米浴","group":"马娘","file":"uma-88"},
+{"id":"红色梦想","name":"红色梦想","group":"马娘","file":"uma-89"},
+{"id":"细江纯子","name":"细江纯子","group":"马娘","file":"uma-90"},
+{"id":"统治地位","name":"统治地位","group":"马娘","file":"uma-91"},
+{"id":"美丽周日","name":"美丽周日","group":"马娘","file":"uma-92"},
+{"id":"美妙姿势","name":"美妙姿势","group":"马娘","file":"uma-93"},
+{"id":"美浦波旁","name":"美浦波旁","group":"马娘","file":"uma-94"},
+{"id":"胜利奖券","name":"胜利奖券","group":"马娘","file":"uma-95"},
+{"id":"艾尼斯风神","name":"艾尼斯风神","group":"马娘","file":"uma-96"},
+{"id":"草上飞","name":"草上飞","group":"马娘","file":"uma-97"},
+{"id":"荒漠英雄","name":"荒漠英雄","group":"马娘","file":"uma-98"},
+{"id":"荣进闪耀","name":"荣进闪耀","group":"马娘","file":"uma-99"},
+{"id":"莫名其妙","name":"莫名其妙","group":"马娘","file":"uma-100"},
+{"id":"莱茵力量","name":"莱茵力量","group":"马娘","file":"uma-101"},
+{"id":"菱亚马逊","name":"菱亚马逊","group":"马娘","file":"uma-102"},
+{"id":"菱曙","name":"菱曙","group":"马娘","file":"uma-103"},
+{"id":"菱钻奇宝","name":"菱钻奇宝","group":"马娘","file":"uma-104"},
+{"id":"葛城王牌","name":"葛城王牌","group":"马娘","file":"uma-105"},
+{"id":"蝴蝶兰","name":"蝴蝶兰","group":"马娘","file":"uma-106"},
+{"id":"西沙里奥","name":"西沙里奥","group":"马娘","file":"uma-107"},
+{"id":"西野花","name":"西野花","group":"马娘","file":"uma-108"},
+{"id":"谋勇兼备","name":"谋勇兼备","group":"马娘","file":"uma-109"},
+{"id":"谷野美酒","name":"谷野美酒","group":"马娘","file":"uma-110"},
+{"id":"贵妇人","name":"贵妇人","group":"马娘","file":"uma-111"},
+{"id":"赤坂美聪","name":"赤坂美聪","group":"马娘","file":"uma-112"},
+{"id":"超常骏骥","name":"超常骏骥","group":"马娘","file":"uma-113"},
+{"id":"超级溪流","name":"超级溪流","group":"马娘","file":"uma-114"},
+{"id":"跳舞城","name":"跳舞城","group":"马娘","file":"uma-115"},
+{"id":"达利阿拉伯","name":"达利阿拉伯","group":"马娘","file":"uma-116"},
+{"id":"醒目飞鹰","name":"醒目飞鹰","group":"马娘","file":"uma-117"},
+{"id":"采珠","name":"采珠","group":"马娘","file":"uma-118"},
+{"id":"里见光钻","name":"里见光钻","group":"马娘","file":"uma-119"},
+{"id":"里见皇冠","name":"里见皇冠","group":"马娘","file":"uma-120"},
+{"id":"金镇之光","name":"金镇之光","group":"马娘","file":"uma-121"},
+{"id":"防爆装束","name":"防爆装束","group":"马娘","file":"uma-122"},
+{"id":"雪之美人","name":"雪之美人","group":"马娘","file":"uma-123"},
+{"id":"青云天空","name":"青云天空","group":"马娘","file":"uma-124"},
+{"id":"青竹回忆","name":"青竹回忆","group":"马娘","file":"uma-125"},
+{"id":"领衔","name":"领衔","group":"马娘","file":"uma-126"},
+{"id":"高多芬阿拉伯","name":"高多芬阿拉伯","group":"马娘","file":"uma-127"},
+{"id":"高尚骏逸","name":"高尚骏逸","group":"马娘","file":"uma-128"},
+{"id":"鲁道夫象征","name":"鲁道夫象征","group":"马娘","file":"uma-129"},
+{"id":"鹤丸刚志","name":"鹤丸刚志","group":"马娘","file":"uma-130"},
+{"id":"黄金城市","name":"黄金城市","group":"马娘","file":"uma-131"},
+{"id":"黄金巨匠","name":"黄金巨匠","group":"马娘","file":"uma-132"},
+{"id":"黄金旅程","name":"黄金旅程","group":"马娘","file":"uma-133"},
+{"id":"黄金船","name":"黄金船","group":"马娘","file":"uma-134"},
+{"id":"anime-male-1","name":"一条乐","group":"动漫男","file":"anime-male-1"},
+{"id":"anime-male-2","name":"上条当麻","group":"动漫男","file":"anime-male-2"},
+{"id":"anime-male-3","name":"乌间惟臣","group":"动漫男","file":"anime-male-3"},
+{"id":"anime-male-4","name":"五条新菜","group":"动漫男","file":"anime-male-4"},
+{"id":"anime-male-5","name":"富樫勇太","group":"动漫男","file":"anime-male-5"},
+{"id":"anime-male-6","name":"梓川咲太","group":"动漫男","file":"anime-male-6"},
+{"id":"anime-male-7","name":"海藤瞬","group":"动漫男","file":"anime-male-7"},
+{"id":"anime-male-8","name":"燃堂力","group":"动漫男","file":"anime-male-8"},
+{"id":"anime-male-9","name":"石上优","group":"动漫男","file":"anime-male-9"},
+{"id":"anime-female-1","name":"东条希","group":"动漫女","file":"anime-female-1"},
+{"id":"anime-female-2","name":"伊地知虹夏","group":"动漫女","file":"anime-female-2"},
+{"id":"anime-female-3","name":"千叶艾莉卡","group":"动漫女","file":"anime-female-3"},
+{"id":"anime-female-4","name":"南小鸟","group":"动漫女","file":"anime-female-4"},
+{"id":"anime-female-5","name":"双叶理央","group":"动漫女","file":"anime-female-5"},
+{"id":"anime-female-6","name":"古贺朋绘","group":"动漫女","file":"anime-female-6"},
+{"id":"anime-female-7","name":"名濑美月","group":"动漫女","file":"anime-female-7"},
+{"id":"anime-female-8","name":"后藤一里","group":"动漫女","file":"anime-female-8"},
+{"id":"anime-female-9","name":"喜多川海梦","group":"动漫女","file":"anime-female-9"},
+{"id":"anime-female-10","name":"喜多郁代","group":"动漫女","file":"anime-female-10"},
+{"id":"anime-female-11","name":"园田海未","group":"动漫女","file":"anime-female-11"},
+{"id":"anime-female-12","name":"小泉花阳","group":"动漫女","file":"anime-female-12"},
+{"id":"anime-female-13","name":"小野寺小咲","group":"动漫女","file":"anime-female-13"},
+{"id":"anime-female-14","name":"山田凉","group":"动漫女","file":"anime-female-14"},
+{"id":"anime-female-15","name":"星空凛","group":"动漫女","file":"anime-female-15"},
+{"id":"anime-female-16","name":"栗山未来","group":"动漫女","file":"anime-female-16"},
+{"id":"anime-female-17","name":"桐崎千棘","group":"动漫女","file":"anime-female-17"},
+{"id":"anime-female-18","name":"泽村英梨梨","group":"动漫女","file":"anime-female-18"},
+{"id":"anime-female-19","name":"矢泽妮可","group":"动漫女","file":"anime-female-19"},
+{"id":"anime-female-20","name":"三浦梓","group":"动漫女","file":"anime-female-20"},
+{"id":"mob-A","name":"mob-A","group":"路人剪影","file":"mob-1"},
+{"id":"mob-B","name":"mob-B","group":"路人剪影","file":"mob-2"},
+{"id":"mob-C","name":"mob-C","group":"路人剪影","file":"mob-3"},
+{"id":"mob-D","name":"mob-D","group":"路人剪影","file":"mob-4"},
+{"id":"mob-E","name":"mob-E","group":"路人剪影","file":"mob-5"},
+{"id":"mob-unknown-blue","name":"mob-unknown-blue","group":"路人剪影","file":"mob-6"},
+{"id":"mob-unknown-red","name":"mob-unknown-red","group":"路人剪影","file":"mob-7"},
+{"id":"mob-unknown","name":"mob-unknown","group":"路人剪影","file":"mob-8"},
+{"id":"face-mob-1","name":"face-mob-1","group":"马娘改色","file":"npc-1"},
+{"id":"face-mob-10","name":"face-mob-10","group":"马娘改色","file":"npc-2"},
+{"id":"face-mob-2","name":"face-mob-2","group":"马娘改色","file":"npc-3"},
+{"id":"face-mob-3","name":"face-mob-3","group":"马娘改色","file":"npc-4"},
+{"id":"face-mob-4","name":"face-mob-4","group":"马娘改色","file":"npc-5"},
+{"id":"face-mob-5","name":"face-mob-5","group":"马娘改色","file":"npc-6"},
+{"id":"face-mob-6","name":"face-mob-6","group":"马娘改色","file":"npc-7"},
+{"id":"face-mob-7","name":"face-mob-7","group":"马娘改色","file":"npc-8"},
+{"id":"face-mob-8","name":"face-mob-8","group":"马娘改色","file":"npc-9"},
+{"id":"face-mob-9","name":"face-mob-9","group":"马娘改色","file":"npc-10"},
+{"id":"face-male-1","name":"face-male-1","group":"马娘改色","file":"npc-11"},
+{"id":"face-male-10","name":"face-male-10","group":"马娘改色","file":"npc-12"},
+{"id":"face-male-2","name":"face-male-2","group":"马娘改色","file":"npc-13"},
+{"id":"face-male-3","name":"face-male-3","group":"马娘改色","file":"npc-14"},
+{"id":"face-male-4","name":"face-male-4","group":"马娘改色","file":"npc-15"},
+{"id":"face-male-5","name":"face-male-5","group":"马娘改色","file":"npc-16"},
+{"id":"face-male-6","name":"face-male-6","group":"马娘改色","file":"npc-17"},
+{"id":"face-male-7","name":"face-male-7","group":"马娘改色","file":"npc-18"},
+{"id":"face-male-8","name":"face-male-8","group":"马娘改色","file":"npc-19"},
+{"id":"face-male-9","name":"face-male-9","group":"马娘改色","file":"npc-20"},
+{"id":"face-female-1","name":"face-female-1","group":"马娘改色","file":"npc-21"},
+{"id":"face-female-10","name":"face-female-10","group":"马娘改色","file":"npc-22"},
+{"id":"face-female-2","name":"face-female-2","group":"马娘改色","file":"npc-23"},
+{"id":"face-female-3","name":"face-female-3","group":"马娘改色","file":"npc-24"},
+{"id":"face-female-4","name":"face-female-4","group":"马娘改色","file":"npc-25"},
+{"id":"face-female-5","name":"face-female-5","group":"马娘改色","file":"npc-26"},
+{"id":"face-female-6","name":"face-female-6","group":"马娘改色","file":"npc-27"},
+{"id":"face-female-7","name":"face-female-7","group":"马娘改色","file":"npc-28"},
+{"id":"face-female-8","name":"face-female-8","group":"马娘改色","file":"npc-29"},
+{"id":"face-female-9","name":"face-female-9","group":"马娘改色","file":"npc-30"}]
+);
+</script>
+<script>// Public reference fields from the supplied character card.
+window.umaCharacterData=Object.freeze([{"id":"182","name":"黄金船","portrait":"黄金船","aliases":["黄金船","ゴールドシップ","Gold Ship","白色怪物","不沉舰","皮皮船","阿船","小金船","苟露西","外星怪马","好兄弟"],"fields":{"学年":"？？？","所属宿舍":"栗东宿舍","室友":"黄金旅程","生日":"3月6日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离A","跑法适性":"逃G  先行B  差B  追A"}},{"id":"183","name":"无声铃鹿","portrait":"无声铃鹿","aliases":["无声铃鹿","サイレンススズカ","Silence Suzuka","無聲鈴鹿","宁静铃鹿","铃鹿","无胸铃鹿","B70","鹿没乃子","识字卡"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"特别周","生日":"5月1日","场地适性":"草地A  泥地G","距离适性":"短距离D  英里C  中距离A   长距离E","跑法适性":"逃A  先行C  差E  追G"}},{"id":"184","name":"特别周","portrait":"特别周","aliases":["特别周","スペシャルウィーク","Special Week","特別週","小特","斯佩酱","日本总大将","特别◯"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"无声铃鹿","生日":"5月2日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里C  中距离A   长距离A","跑法适性":"逃F  先行A  差A  追C"}},{"id":"185","name":"大和赤骥","portrait":"大和赤骥","aliases":["大和赤骥","ダイワスカーレット","Daiwa Scarlet","大和赤驥","大和斯嘉丽","大和绯红","完美小姐"],"fields":{"学年":"中等部","所属宿舍":"栗东宿舍","室友":"伏特加","生日":"5月13日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里A  中距离A   长距离B","跑法适性":"逃A  先行A  差E  追G"}},{"id":"186","name":"伏特加","portrait":"伏特加","aliases":["伏特加","ウオッカ","Vodka"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"大和赤骥","生日":"4月4日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里A  中距离A   长距离F","跑法适性":"逃C  先行B  差A  追F"}},{"id":"187","name":"草上飞","portrait":"草上飞","aliases":["草上飞","グラスワンダー","Grass Wonder","草上飛","草原奇迹","琉璃冬","小草","不死鳥","草女士","草上肥","不死鸟"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"神鹰","生日":"2月18日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里A  中距离B   长距离A","跑法适性":"逃F  先行A  差A  追F"}},{"id":"188","name":"东海帝王","portrait":"东海帝王","aliases":["东海帝王","トウカイテイオー","Tokai Teio","東海帝皇","东海帝皇","帝王","痛快铁奥","帝宝","帝下室"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"摩耶重炮","生日":"4月20日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里E  中距离A   长距离B","跑法适性":"逃D  先行A  差C  追E"}},{"id":"189","name":"神鹰","portrait":"神鹰","aliases":["神鹰","エルコンドルパサー","El Condor Pasa","老鹰之歌","山鹰之歌","怪鸟","艾露"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"草上飞","生日":"3月17日","场地适性":"草地A  泥地B","距离适性":"短距离F  英里A  中距离A   长距离B","跑法适性":"逃E  先行A  差A  追C"}},{"id":"190","name":"春乌拉拉","portrait":"春乌拉拉","aliases":["春乌拉拉","ハルウララ","Haru Urara","春麗","春烏菈菈","春丽","乌拉拉","不胜战神","灰流丽"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"圣王光环","生日":"2月27日","场地适性":"草地G  泥地A","距离适性":"短距离A  英里B  中距离G   长距离G","跑法适性":"逃G  先行G  差A  追B"}},{"id":"191","name":"青云天空","portrait":"青云天空","aliases":["青云天空","セイウンスカイ","Seiun Sky","星雲天空","青雲天空","Trickster","诡术师"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"樱花桂冠","生日":"4月26日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离A","跑法适性":"逃A  先行B  差D  追E"}},{"id":"192","name":"圣王光环","portrait":"圣王光环","aliases":["圣王光环","キングヘイロー","King Halo","帝皇光輝","帝王光辉","帝皇光辉","圣王","陪跑光环","王环环","王黑楼"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"春乌拉拉","生日":"4月28日","场地适性":"草地A  泥地G","距离适性":"短距离A  英里B  中距离B   长距离C","跑法适性":"逃G  先行B  差A  追D"}},{"id":"193","name":"东条华","portrait":"东条华","aliases":["东条华","東条 ハナ","Hana Toujou","阿华"],"fields":{}},{"id":"194","name":"鲁道夫象征","portrait":"鲁道夫象征","aliases":["鲁道夫象征","シンボリルドルフ","Symboli Rudolf","魯道夫象徵","魯鐸象徵","象征鲁道夫","鲁铎象征","皇帝象征","乐多富","皇帝","会长","露娜"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","生日":"5月2日","场地适性":"草地A  泥地G","距离适性":"短距离E  英里C  中距离A   长距离A","跑法适性":"逃B  先行A  差A  追C"}},{"id":"195","name":"骏川手纲","portrait":"骏川手纲","aliases":["骏川手纲","駿川たづな","Tazuna Hayakawa","駿川手綱","骏川缰绳","理事长秘书","绿帽","绿色恶魔","绿色奸商"],"fields":{"种族":"人类（疑似马娘）","职位":"中央特雷森学园理事长秘书"}},{"id":"196","name":"目白麦昆","portrait":"目白麦昆","aliases":["目白麦昆","メジロマックイーン","Mejiro McQueen","目白麥昆","目白麦奎因","麦昆","草上名伶","目白魔苦院","年糕","肥驹","千斤大小姐","木板麦昆"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"生野狄杜斯","生日":"4月3日","场地适性":"草地A  泥地E","距离适性":"短距离G  英里F  中距离A   长距离A","跑法适性":"逃B  先行A  差D  追F"}},{"id":"197","name":"丸善斯基","portrait":"丸善斯基","aliases":["丸善斯基","マルゼンスキー","Maruzensky","丸善滑雪","姥爷","超级跑车","昭和JK"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"独居","生日":"5月19日","场地适性":"草地A  泥地D","距离适性":"短距离B  英里A  中距离B   长距离C","跑法适性":"逃A  先行E  差G  追G"}},{"id":"198","name":"富士奇石","portrait":"富士奇石","aliases":["富士奇石","フジキセキ","Fuji Kiseki","富士奇迹","富士辉石","富士轨迹"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","生日":"4月215日","场地适性":"草地A  泥地F","距离适性":"短距离B  英里A  中距离B   长距离E","跑法适性":"逃C  先行A  差C  追G"}},{"id":"199","name":"小栗帽","portrait":"小栗帽","aliases":["小栗帽","オグリキャップ","Oguri Cap","小栗","芦毛的怪物","芦毛灰姑娘","泥兔子","欧古力","大胃王"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"玉藻十字","生日":"3月27日","场地适性":"草地A  泥地GB","距离适性":"短距离E  英里A  中距离A   长距离B","跑法适性":"逃F  先行A  差A  追D"}},{"id":"200","name":"大树快车","portrait":"大树快车","aliases":["大树快车","タイキシャトル","Taiki Shuttle","大樹快車","大树飞梭"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"目白多伯","生日":"3月23日","场地适性":"草地A  泥地B","距离适性":"短距离A  英里A  中距离E   长距离G","跑法适性":"逃C  先行A  差E  追G"}},{"id":"201","name":"菱亚马逊","portrait":"菱亚马逊","aliases":["菱亚马逊","ヒシアマゾン","Hishi Amazon","菱亞馬遜","亞馬遜","亚马逊","女杰","大姐头","假面骑士亚马逊"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","生日":"3月26日","场地适性":"草地A  泥地G","距离适性":"短距离D  英里A  中距离A   长距离B","跑法适性":"逃G  先行B  差C  追A"}},{"id":"202","name":"好歌剧","portrait":"好歌剧","aliases":["好歌剧","テイエムオペラオー","T.M. Opera O","好歌劇","T.M.歌剧王","竹正歌剧王","歌剧王","世纪末霸王","剧宝"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"琵琶晨光","生日":"3月13日","场地适性":"草地A  泥地E","距离适性":"短距离G  英里E  中距离A   长距离A","跑法适性":"逃C  先行A  差A  追G"}},{"id":"203","name":"成田白仁","portrait":"成田白仁","aliases":["成田白仁","ナリタブライアン","Narita Brian","成田拜仁","成田布莱恩","白仁"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"谷野美酒","生日":"5月3日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里B  中距离A   长距离A","跑法适性":"逃G  先行A  差A  追D"}},{"id":"204","name":"气槽","portrait":"气槽","aliases":["气槽","エアグルーヴ","Air Groove","氣槽","空中欢歌","空中律动","女帝"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"美妙姿势","生日":"4月6日","场地适性":"草地A  泥地G","距离适性":"短距离C  英里B  中距离A   长距离E","跑法适性":"逃D  先行A  差A  追G"}},{"id":"205","name":"爱丽数码","portrait":"爱丽数码","aliases":["爱丽数码","アグネスデジタル","Agnes Digital","愛麗數碼","美龄数码","数码碳","变态","DD头子","马娘宅"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"爱丽速子","生日":"5月15日","场地适性":"草地A  泥地A","距离适性":"短距离F  英里A  中距离A   长距离G","跑法适性":"逃G  先行A  差A  追B"}},{"id":"206","name":"玉藻十字","portrait":"玉藻十字","aliases":["玉藻十字","タマモクロス","Tamamo Cross","白色闪电","小玉","tama"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"小栗帽","生日":"5月23日","场地适性":"草地A  泥地F","距离适性":"短距离G  英里E  中距离A   长距离A","跑法适性":"逃G  先行A  差A  追A"}},{"id":"207","name":"美妙姿势","portrait":"美妙姿势","aliases":["美妙姿势","ファインモーション","Fine Motion","美妙动作","殿下","傻狍子"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"气槽","生日":"1月27日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里A  中距离A   长距离C","跑法适性":"逃D  先行A  差E  追C"}},{"id":"208","name":"琵琶晨光","portrait":"琵琶晨光","aliases":["琵琶晨光","ビワハヤヒデ","Biwa Hayahide","琵琶速秀","晨光","大头","倒行圣诞老人"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"好歌剧","生日":"3月10日","场地适性":"草地A  泥地F","距离适性":"短距离F  英里C  中距离A   长距离A","跑法适性":"逃E  先行A  差B  追E"}},{"id":"209","name":"摩耶重炮","portrait":"摩耶重炮","aliases":["摩耶重炮","マヤノトップガン","Mayano Top Gun","重砲","摩耶精英","重宝","小祖宗","玛雅诺冲锋"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"东海帝王","生日":"3月24日","场地适性":"草地A  泥地E","距离适性":"短距离D  英里D  中距离A   长距离A","跑法适性":"逃A  先行A  差B  追B"}},{"id":"210","name":"曼城茶座","portrait":"曼城茶座","aliases":["曼城茶座","マンハッタンカフェ","Manhattan Cafe","曼哈頓咖啡","曼哈顿咖啡","曼哈顿咖啡馆"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"雪之美人","生日":"3月5日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里F  中距离B   长距离A","跑法适性":"逃G  先行C  差A  追C"}},{"id":"211","name":"美浦波旁","portrait":"美浦波旁","aliases":["美浦波旁","ミホノブルボン","Mihono Bourbon","三蒲波旁","波旁","赛博马","高达"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"西野花","生日":"4月25日","场地适性":"草地A  泥地G","距离适性":"短距离C  英里B  中距离A   长距离B","跑法适性":"逃A  先行E  差G  追G"}},{"id":"212","name":"目白赖恩","portrait":"目白赖恩","aliases":["目白赖恩","メジロライアン","Mejiro Ryan","目白雷恩","目白莱恩","目白韋仁","目白韋恩","目白韦仁"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"艾尼斯风神","生日":"4月11日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里C  中距离A   长距离B","跑法适性":"逃F  先行A  差A  追F"}},{"id":"213","name":"菱曙","portrait":"菱曙","aliases":["菱曙","ヒシアケボノ","Hishi Akebono","菱曙"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"微光飞驹","生日":"2月27日","场地适性":"草地A  泥地F","距离适性":"短距离A  英里B  中距离F   长距离F","跑法适性":"逃B  先行A  差C  追G"}},{"id":"214","name":"雪之美人","portrait":"雪之美人","aliases":["雪之美人","ユキノビジン","Yukino Bijin","雪美人"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"曼城茶座","生日":"3月10日","场地适性":"草地A  泥地B","距离适性":"短距离D  英里A  中距离A   长距离E","跑法适性":"逃C  先行A  差F  追G"}},{"id":"215","name":"米浴","portrait":"米浴","aliases":["米浴","ライスシャワー","Rice Shower","米槽","米糟","关东的刺客","黑い刺客","Rice","米宝","大米洗澡","大米淋浴","大米祝福"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"荒漠英雄","生日":"3月5日","场地适性":"草地A  泥地G","距离适性":"短距离E  英里C  中距离A   长距离A","跑法适性":"逃B  先行A  差C  追C"}},{"id":"216","name":"艾尼斯风神","portrait":"艾尼斯风神","aliases":["艾尼斯风神","アイネスフウジン","Ines Fujin","艾尼斯風神","艾尼風神","艾尼风神","伊斯风神","乐购鹰"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"目白赖恩","生日":"4月10日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里A  中距离A   长距离C","跑法适性":"逃A  先行C  差G  追G"}},{"id":"217","name":"爱丽速子","portrait":"爱丽速子","aliases":["爱丽速子","アグネスタキオン","Agnes Tachyon","愛麗速子","爱丽快子","美龄速子","美龄快子","疯狂科学家"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"爱丽数码","生日":"4月13日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里D  中距离A   长距离B","跑法适性":"逃E  先行A  差B  追F"}},{"id":"218","name":"爱慕织姬","portrait":"爱慕织姬","aliases":["爱慕织姬","アドマイヤベガ","Admire Vega","愛慕織姬","赏织姬","颂赞织姬","爱慕织女","赏织女","颂赞织女","织姬"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"真机伶","生日":"5月2日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里C  中距离A   长距离C","跑法适性":"逃G  先行G  差B  追A"}},{"id":"219","name":"稻荷一","portrait":"稻荷一","aliases":["稻荷一","イナリワン","Inari One","稻荷第一","油豆腐"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"双涡轮","生日":"5月7日","场地适性":"草地A  泥地A","距离适性":"短距离F  英里B  中距离A   长距离A","跑法适性":"逃G  先行B  差B  追A"}},{"id":"220","name":"胜利奖券","portrait":"胜利奖券","aliases":["胜利奖券","ウイニングチケット","Winning Ticket","勝利獎券","奖券藏"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"东瀛佐敦","生日":"3月21日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里F  中距离A   长距离B","跑法适性":"逃G  先行B  差A  追G"}},{"id":"221","name":"空中神官","portrait":"空中神官","aliases":["空中神官","エアシャカール","Air Shakur","空中沙克","空中夏库尔"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"名将怒涛","生日":"2月26日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里E  中距离A   长距离A","跑法适性":"逃G  先行C  差A  追A"}},{"id":"222","name":"荣进闪耀","portrait":"荣进闪耀","aliases":["荣进闪耀","エイシンフラッシュ","Eishin Flash","榮進閃耀","荣进闪光","德国女仆"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"醒目飞鹰","生日":"3月27日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里F  中距离A   长距离A","跑法适性":"逃G  先行B  差A  追C"}},{"id":"223","name":"真机伶","portrait":"真机伶","aliases":["真机伶","カレンチャン","Curren Chan","真機伶","真机灵","卡莲","卡莲酱"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"爱慕织姬","生日":"3月31日","场地适性":"草地A  泥地F","距离适性":"短距离A  英里D  中距离G   长距离G","跑法适性":"逃B  先行A  差E  追G"}},{"id":"224","name":"川上公主","portrait":"川上公主","aliases":["川上公主","カワカミプリンセス","Kawakami Princess"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"采珠","生日":"6月5日","场地适性":"草地A  泥地G","距离适性":"短距离D  英里B  中距离A   长距离F","跑法适性":"逃G  先行C  差A  追D"}},{"id":"225","name":"黄金城","portrait":"黄金城","aliases":["黄金城","ゴールドシチー","Gold City","黃金城市"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"青竹回忆","生日":"4月16日","场地适性":"草地A  泥地D","距离适性":"短距离F  英里A  中距离B   长距离B","跑法适性":"逃F  先行A  差A  追F"}},{"id":"226","name":"樱花进王","portrait":"樱花进王","aliases":["樱花进王","サクラバクシンオー","Sakura Bakushin O","櫻花驀進王","櫻花進王","樱花蓦进王","樱花爆进","樱花爆进王","进王","樱花笨进","班长"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","生日":"4月14日","场地适性":"草地A  泥地G","距离适性":"短距离A  英里B  中距离G   长距离G","跑法适性":"逃A  先行A  差F  追G"}},{"id":"227","name":"采珠","portrait":"采珠","aliases":["采珠","シーキングザパール","Seeking the Pearl","採珠"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"川上公主","生日":"4月16日","场地适性":"草地A  泥地F","距离适性":"短距离A  英里A  中距离E   长距离G","跑法适性":"逃C  先行A  差A  追B"}},{"id":"228","name":"新光风","portrait":"新光风","aliases":["新光风","シンコウウインディ","Shinko Windy","新光風","新兴风"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"莱斯莱斯","生日":"4月14日","场地适性":"草地F  泥地A","距离适性":"短距离C  英里A  中距离B   长距离G","跑法适性":"逃G  先行A  差B  追F"}},{"id":"229","name":"东商变革","portrait":"东商变革","aliases":["东商变革","スイープトウショウ","Sweep Tosho","東商變革","扫帚藤正","藤正变革","东商扫帚","斗将扫帚","小魔女","巫马牧师妹","东商","变革"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","生日":"5月2日","场地适性":"草地A  泥地G","距离适性":"短距离E  英里A  中距离A   长距离D","跑法适性":"逃G  先行G  差A  追A"}},{"id":"230","name":"超级小海湾","portrait":"超级小海湾","aliases":["超级小海湾","スーパークリーク","Super Creek","超級小溪","超級溪流","超级小渠","超级大海湾"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"成田大进","生日":"5月27日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里G  中距离A   长距离A","跑法适性":"逃D  先行A  差B  追G"}},{"id":"231","name":"醒目飞鹰","portrait":"醒目飞鹰","aliases":["醒目飞鹰","スマートファルコン","Smart Falcon","醒目飛鷹","飞鹰子","沙尘猎隼","泥地的赤鬼","法老控","寄寄子","锹形虫","泥地铃鹿"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"荣进闪耀","生日":"4月4日","场地适性":"草地E  泥地A","距离适性":"短距离B  英里A  中距离A   长距离E","跑法适性":"逃A  先行D  差G  追G"}},{"id":"232","name":"荒漠英雄","portrait":"荒漠英雄","aliases":["荒漠英雄","ゼンノロブロイ","Zenno Rob Roy","荒漠"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"米浴","生日":"3月27日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里E  中距离A   长距离A","跑法适性":"逃G  先行A  差A  追E"}},{"id":"233","name":"东瀛佐敦","portrait":"东瀛佐敦","aliases":["东瀛佐敦","トーセンジョーダン","Tosen Jordan","島川喬登","東瀛佐敦","岛川乔丹","岛川乔登"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"胜利奖券","生日":"2月4日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里F  中距离A   长距离B","跑法适性":"逃C  先行A  差B  追G"}},{"id":"234","name":"中山庆典","portrait":"中山庆典","aliases":["中山庆典","ナカヤマフェスタ","Nakayama Festa","中山慶典","典子哥"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"天狼星象征","生日":"4月5日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离B","跑法适性":"逃G  先行A  差A  追D"}},{"id":"235","name":"成田大进","portrait":"成田大进","aliases":["成田大进","ナリタタイシン","Narita Taishin","成田大進","成田大真","大进","成田小进"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"超级小海湾","生日":"6月10日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里D  中距离A   长距离A","跑法适性":"逃G  先行F  差B  追A"}},{"id":"236","name":"西野花","portrait":"西野花","aliases":["西野花","ニシノフラワー","Nishino Flower","韦驮天少女","哈曼·卡恩","夏亚的母亲"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"美浦波旁","生日":"4月19日","场地适性":"草地A  泥地F","距离适性":"短距离A  英里A  中距离E   长距离G","跑法适性":"逃F  先行A  差A  追G"}},{"id":"237","name":"青竹回忆","portrait":"青竹回忆","aliases":["青竹回忆","バンブーメモリー","Bamboo Memory","青竹回憶","风纪委员长"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"黄金城","生日":"5月14日","场地适性":"草地A  泥地D","距离适性":"短距离A  英里A  中距离C   长距离G","跑法适性":"逃G  先行E  差A  追C"}},{"id":"238","name":"美丽周日","portrait":"美丽周日","aliases":["美丽周日","マーベラスサンデー","Marvelous Sunday","美麗周日","美妙周日","奇妙周日"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"优秀素质","生日":"5月31日","场地适性":"草地A  泥地F","距离适性":"短距离G  英里C  中距离A   长距离B","跑法适性":"逃G  先行A  差A  追C"}},{"id":"239","name":"待兼福来","portrait":"待兼福来","aliases":["待兼福来","マチカネフクキタル","Matikanefukukitaru","笑門来福","待半仙","待兼胡来","福来"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"无待兼诗歌剧","生日":"5月22日","场地适性":"草地A  泥地f","距离适性":"短距离F  英里C  中距离A   长距离A","跑法适性":"逃G  先行B  差A  追F"}},{"id":"240","name":"微光飞驹","portrait":"微光飞驹","aliases":["微光飞驹","ビコーペガサス","Biko Pegasus","微光飛駒","必高快馬","必高快马","假面骑士"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"菱曙","生日":"2月8日","场地适性":"草地A  泥地E","距离适性":"短距离A  英里B  中距离G   长距离G","跑法适性":"逃G  先行E  差A  追B"}},{"id":"241","name":"千明代表","portrait":"千明代表","aliases":["千明代表","ミスターシービー","Mr. C.B.","千明先生","C.B.先生","C.B","西皮先生","千明"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"独居","生日":"4月7日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里B  中距离A   长距离A","跑法适性":"逃G  先行E  差A  追A"}},{"id":"242","name":"名将怒涛","portrait":"名将怒涛","aliases":["名将怒涛","メイショウドトウ","Meisho Doto","名將怒濤","名將戶仁","名将户仁","明松怒涛","豆豆","名将","怒涛"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"空中神宫","生日":"3月25日","场地适性":"草地A  泥地E","距离适性":"短距离G  英里F  中距离A   长距离A","跑法适性":"逃F  先行A  差B  追E"}},{"id":"243","name":"目白多伯","portrait":"目白多伯","aliases":["目白多伯","メジロドーベル","Mejiro Dober","目白杜宾","堕泊目次郎"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"大树快车","生日":"5月6日","场地适性":"草地A  泥地G","距离适性":"短距离E  英里A  中距离A   长距离F","跑法适性":"逃C  先行B  差A  追G"}},{"id":"244","name":"优秀素质","portrait":"优秀素质","aliases":["优秀素质","ナイスネイチャ","Nice Nature","優秀素質","好品性","好品性","美丽天性","好天资","天赋逸才","内恰","Natie","素质女士"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"美妙周日","生日":"4月16日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离A","跑法适性":"逃F  先行B  差A  追D"}},{"id":"245","name":"待兼诗歌剧","portrait":"待兼诗歌剧","aliases":["待兼诗歌剧","マチカネタンホイザ","Matikanetannhauser","待兼唐懷瑟","待兼唐怀瑟","詩歌劇","诗歌剧","诗宝","待诗","小待","伤病百货","诶诶姆"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"待兼福来","生日":"5月7日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里D  中距离A   长距离A","跑法适性":"逃F  先行A  差A  追E"}},{"id":"246","name":"生野狄杜斯","portrait":"生野狄杜斯","aliases":["生野狄杜斯","イクノディクタス","Ikuno Dictus","狄杜斯","生野同学","郁野演说","铁娘子","生杜斯"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"目白麦昆","生日":"4月16日","场地适性":"草地A  泥地G","距离适性":"短距离D  英里A  中距离A   长距离D","跑法适性":"逃D  先行A  差A  追D"}},{"id":"247","name":"目白善信","portrait":"目白善信","aliases":["目白善信","メジロパーマー","Mejiro Palmer","善信","目白帕尔默","pama","帕玛"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"葛城王牌","生日":"3月21日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里F  中距离A   长距离A","跑法适性":"逃A  先行E  差F  追G"}},{"id":"248","name":"大拓太阳神","portrait":"大拓太阳神","aliases":["大拓太阳神","ダイタクヘリオス","Daitaku Helios","大德太陽","大德日神","太阳神"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"跳舞城","生日":"4月10日","场地适性":"草地A  泥地G","距离适性":"短距离B  英里A  中距离B   长距离G","跑法适性":"逃A  先行A  差G  追G"}},{"id":"249","name":"双涡轮","portrait":"双涡轮","aliases":["双涡轮","ツインターボ","Twin Turbo","雙渦輪","师匠","两涡轮","两喷射"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"稻荷一","生日":"4月13日","场地适性":"草地A  泥地F","距离适性":"短距离G  英里A  中距离A   长距离E","跑法适性":"逃A  先行G  差G  追G"}},{"id":"250","name":"里见光钻","portrait":"里见光钻","aliases":["里见光钻","サトノダイヤモンド","Satono Diamond","里見光鑽","里见钻石","里之钻石","小光","小钻","黛雅酱","光钻"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"北部玄驹","生日":"1月30日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离A","跑法适性":"逃G  先行B  差A  追D"}},{"id":"251","name":"北部玄驹","portrait":"北部玄驹","aliases":["北部玄驹","キタサンブラック","Kitasan Black","北部玄駒","北三黑","北三布莱克","北地玄驹","小北","悸动战士","北部","玄驹"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"里见光钻","生日":"3月10日","场地适性":"草地A  泥地G","距离适性":"短距离E  英里C  中距离A   长距离A","跑法适性":"逃A  先行B  差C  追G"}},{"id":"252","name":"樱花千代王","portrait":"樱花千代王","aliases":["樱花千代王","サクラチヨノオー","Sakura Chiyono O","櫻花千代","樱花千代汪","牛牛"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"目白阿尔丹","生日":"2月19日","场地适性":"草地A  泥地G","距离适性":"短距离E  英里A  中距离A   长距离E","跑法适性":"逃B  先行A  差F  追F"}},{"id":"253","name":"天狼星象征","portrait":"天狼星象征","aliases":["天狼星象征","シリウスシンボリ","Sirius Symboli","天狼星象徵","天狼星"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"中山庆典","生日":"3月26日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里B  中距离A   长距离C","跑法适性":"逃E  先行A  差C  追E"}},{"id":"254","name":"目白阿尔丹","portrait":"目白阿尔丹","aliases":["目白阿尔丹","メジロアルダン","Mejiro Ardan","目白阿爾丹","目白雅丹","麦吉罗阿登","中国媳妇"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"樱花千代王","生日":"3月28日","场地适性":"草地A  泥地F","距离适性":"短距离E  英里B  中距离A   长距离D","跑法适性":"逃C  先行A  差D  追G"}},{"id":"255","name":"八重无敌","portrait":"八重无敌","aliases":["八重无敌","ヤエノムテキ","Yaeno Muteki","八重野无敌","八重無敵","八重母铁鸡"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"莫名其妙","生日":"4月11日","场地适性":"草地A  泥地E","距离适性":"短距离G  英里B  中距离A   长距离E","跑法适性":"逃F  先行A  差A  追G"}},{"id":"256","name":"鹤丸刚志","portrait":"鹤丸刚志","aliases":["鹤丸刚志","ツルマルツヨシ","Tsurumaru Tsuyoshi","鶴丸剛志","鶴丸強志"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"目白光明","生日":"4月6日","场地适性":"草地A  泥地F","距离适性":"短距离F  英里D  中距离A   长距离C","跑法适性":"逃G  先行A  差A  追E"}},{"id":"257","name":"目白光明","portrait":"目白光明","aliases":["目白光明","メジロブライト","Mejiro Bright","光明同学"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"鹤丸刚志","生日":"4月19日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里C  中距离A   长距离A","跑法适性":"逃G  先行D  差A  追A"}},{"id":"258","name":"谋勇兼备","portrait":"谋勇兼备","aliases":["谋勇兼备","デアリングタクト","Daring Tact","謀勇兼備","大胆战术","特雷森贝爷","高松灯","谋勇同学"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","生日":"4月15日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里A  中距离A   长距离F","跑法适性":"逃G  先行D  差A  追F"}},{"id":"259","name":"樱花桂冠","portrait":"樱花桂冠","aliases":["樱花桂冠","サクラローレル","Sakura Laurel","櫻花桂冠","樱花月桂","樱花魅魔"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"青云天空","生日":"5月8日","场地适性":"草地A  泥地E","距离适性":"短距离G  英里C  中距离A   长距离A","跑法适性":"逃G  先行B  差A  追B"}},{"id":"260","name":"成田路","portrait":"成田路","aliases":["成田路","ナリタトップロード","Narita Top Road","成田顶路","NTR","阿路","路哥"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"森林宝穴","生日":"4月4日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离A","跑法适性":"逃F  先行A  差B  追D"}},{"id":"261","name":"也文摄辉","portrait":"也文摄辉","aliases":["也文摄辉","ヤマニンゼファー","Yamanin Zephyr","山人西風","也文攝輝","也文西风","也文微风","也文暖风"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"真弓快车","生日":"5月27日","场地适性":"草地A  泥地D","距离适性":"短距离B  英里A  中距离A   长距离G","跑法适性":"逃E  先行A  差C  追G"}},{"id":"262","name":"狂怒乐章","portrait":"狂怒乐章","aliases":["狂怒乐章","フリオーソ","Furioso","狂熱激昂"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"独居","生日":"5月1日","场地适性":"草地G  泥地A","距离适性":"短距离F  英里A  中距离A   长距离G","跑法适性":"逃A  先行A  差E  追G"}},{"id":"263","name":"创升","portrait":"创升","aliases":["创升","トランセンド","Transcend","創昇"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"奇锐骏","生日":"3月9日","场地适性":"草地F  泥地A","距离适性":"短距离G  英里A  中距离A   长距离G","跑法适性":"逃A  先行B  差F  追G"}},{"id":"264","name":"希望之城","portrait":"希望之城","aliases":["希望之城","エスポワールシチー","Espoir City","希望城市"],"fields":{"种族":"马娘","学年":"中高等部","所属宿舍":"栗东宿舍","室友":"小林历奇","生日":"4月22日","场地适性":"草地E  泥地A","距离适性":"短距离A  英里A  中距离B   长距离G","跑法适性":"逃A  先行A  差F  追G"}},{"id":"265","name":"北方飞翔","portrait":"北方飞翔","aliases":["北方飞翔","ノースフライト","North Flight","北方飛翔","英里的女王"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"真弓快车","生日":"4月12日","场地适性":"草地A  泥地G","距离适性":"短距离C  英里A  中距离B   长距离G","跑法适性":"逃D  先行A  差D  追C"}},{"id":"266","name":"吉兆","portrait":"吉兆","aliases":["吉兆","シンボリクリスエス","Symboli Kris S","克莉斯耶絲象徵","克莉斯耶丝象征"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"目白高峰","生日":"1月21日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里E  中距离A   长距离A","跑法适性":"逃G  先行A  差A  追D"}},{"id":"267","name":"谷野美酒","portrait":"谷野美酒","aliases":["谷野美酒","タニノギムレット","Tanino Gimlet","谷水琴蕾","谷水琴酒","谷野琴酒","谷水老爹","栏杆破坏神"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"成田白仁","生日":"5月4日","场地适性":"草地A  泥地F","距离适性":"短距离F  英里A  中距离A   长距离F","跑法适性":"逃G  先行D  差A  追A"}},{"id":"268","name":"第一红宝石","portrait":"第一红宝石","aliases":["第一红宝石","ダイイチルビー","Daiichi Ruby","第一紅寶","第一红宝","第一露比","露比"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"凯斯奇迹","生日":"4月15日","场地适性":"草地A  泥地G","距离适性":"短距离A  英里A  中距离C   长距离G","跑法适性":"逃E  先行B  差A  追A"}},{"id":"269","name":"目白高峰","portrait":"目白高峰","aliases":["目白高峰","メジロラモーヌ","Mejiro Ramonu","目白拉茉奴","目白拉莫娜","目白山峰","目白拉莫内"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"吉兆","生日":"4月9日","场地适性":"草地A  泥地F","距离适性":"短距离B  英里A  中距离A   长距离F","跑法适性":"逃G  先行A  差A  追C"}},{"id":"270","name":"真弓快车","portrait":"真弓快车","aliases":["真弓快车","アストンマーチャン","Aston Machan","奧斯頓真弓","阿斯頓真弓","真弓快車","阿斯顿小真","麻酱"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"北方飞翔","生日":"3月5日","场地适性":"草地A  泥地G","距离适性":"短距离A  英里B  中距离G   长距离G","跑法适性":"逃A  先行A  差G  追G"}},{"id":"271","name":"里见皇冠","portrait":"里见皇冠","aliases":["里见皇冠","サトノクラウン","Satono Crown","里見皇冠"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"大鸣大放","生日":"3月10日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里B  中距离A   长距离E","跑法适性":"逃G  先行B  差A  追D"}},{"id":"272","name":"高尚骏逸","portrait":"高尚骏逸","aliases":["高尚骏逸","シュヴァルグラン","Cheval Grand","高尚駿逸","小帽","小高"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"凯旋芭蕾","生日":"3月14日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里G  中距离A   长距离A","跑法适性":"逃G  先行A  差B  追F"}},{"id":"273","name":"极峰","portrait":"极峰","aliases":["极峰","ヴィルシーナ","Verxina","極峰"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"北港火山","生日":"3月5日","场地适性":"草地A  泥地G","距离适性":"短距离D  英里A  中距离A   长距离G","跑法适性":"逃A  先行A  差E  追G"}},{"id":"274","name":"强击","portrait":"强击","aliases":["强击","ヴィブロス","Vivlos","比布魯斯","強擊","维普露斯"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"空中救世主","生日":"4月9日","场地适性":"草地A  泥地G","距离适性":"短距离E  英里A  中距离A   长距离G","跑法适性":"逃G  先行D  差A  追C"}},{"id":"275","name":"烈焰快驹","portrait":"烈焰快驹","aliases":["烈焰快驹","ダンツフレーム","Dantsu Flame","緞通烈焰","烈焰快駒","段通烈焰"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"菱钻奇宝","生日":"4月19日","场地适性":"草地A  泥地F","距离适性":"短距离E  英里B  中距离A   长距离D","跑法适性":"逃G  先行A  差B  追D"}},{"id":"276","name":"凯斯奇迹","portrait":"凯斯奇迹","aliases":["凯斯奇迹","ケイエスミラクル","K.S.Miracle","凱斯奇蹟","喜嘉奇蹟","瘦奇迹"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"第一红宝石","生日":"3月16日","场地适性":"草地A  泥地G","距离适性":"短距离A  英里B  中距离G   长距离G","跑法适性":"逃E  先行A  差B  追C"}},{"id":"277","name":"森林宝穴","portrait":"森林宝穴","aliases":["森林宝穴","ジャングルポケット","Jungle Pocket","叢林口袋","森林口袋","森林寶穴","丛林口袋"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"成田路","生日":"5月7日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离B","跑法适性":"逃G  先行D  差A  追B"}},{"id":"278","name":"信念","portrait":"信念","aliases":["信念","ビリーヴ","Believe"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"无声铃鹿","生日":"4月26日","场地适性":"草地A  泥地G","距离适性":"短距离A  英里D  中距离G   长距离G","跑法适性":"逃D  先行A  差D  追G"}},{"id":"279","name":"莫名其妙","portrait":"莫名其妙","aliases":["莫名其妙","ノーリーズン","No Reason","無需理由"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"八重无敌","生日":"6月4日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里B  中距离A   长距离C","跑法适性":"逃G  先行D  差A  追F"}},{"id":"280","name":"爱如往昔","portrait":"爱如往昔","aliases":["爱如往昔","スティルインラブ","Still in Love"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"新宇宙","生日":"5月2日","场地适性":"草地A  泥地G","距离适性":"短距离C  英里A  中距离A   长距离G","跑法适性":"逃G  先行A  差A  追F"}},{"id":"281","name":"小林历奇","portrait":"小林历奇","aliases":["小林历奇","コパノリッキー","Copano Rickey","小林歷奇","小林正英","小林檎"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"希望之城","生日":"3月24日","场地适性":"草地F  泥地A","距离适性":"短距离C  英里A  中距离A   长距离G","跑法适性":"逃A  先行A  差C  追G"}},{"id":"282","name":"北港火山","portrait":"北港火山","aliases":["北港火山","ホッコータルマエ","Hokko Tarumae","北幸樽前","苫小牧之星","北港大大大大火山"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"极峰","生日":"5月26日","场地适性":"草地G  泥地A","距离适性":"短距离F  英里A  中距离A   长距离E","跑法适性":"逃B  先行A  差G  追G"}},{"id":"283","name":"奇锐骏","portrait":"奇锐骏","aliases":["奇锐骏","ワンダーアキュート","Wonder Acute","奇銳駿","奶奶","和田奶奶"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"创升","生日":"3月14日","场地适性":"草地G  泥地A","距离适性":"短距离D  英里A  中距离A   长距离E","跑法适性":"逃C  先行A  差C  追E"}},{"id":"284","name":"大森逊","portrait":"大森逊","aliases":["大森逊","サムソンビッグ","Samson Big","參孫大","森逊大","森逊大力","大器森逊"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"蝴蝶兰","生日":"4月14日","场地适性":"草地A  泥地F","距离适性":"短距离A  英里B  中距离A   长距离E","跑法适性":"逃A  先行A  差D  追G"}},{"id":"285","name":"万籁争鸣","portrait":"万籁争鸣","aliases":["万籁争鸣","サウンズオブアース","Sounds of Earth","萬籟爭鳴"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"比萨胜驹","生日":"4月12日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里F  中距离A   长距离A","跑法适性":"逃G  先行B  差A  追E"}},{"id":"286","name":"莱斯莱斯","portrait":"莱斯莱斯","aliases":["莱斯莱斯","ロイスアンドロイス","Royce and Royce","超級駿馬"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"新光风","生日":"3月10日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里B  中距离A   长距离E","跑法适性":"逃E  先行A  差A  追G"}},{"id":"287","name":"葛城王牌","portrait":"葛城王牌","aliases":["葛城王牌","カツラギエース","Katsuragi Ace","葛城榮主"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"目白善信","生日":"4月24日","场地适性":"草地A  泥地G","距离适性":"短距离E  英里B  中距离A   长距离B","跑法适性":"逃A  先行A  差E  追G"}},{"id":"288","name":"新宇宙","portrait":"新宇宙","aliases":["新宇宙","ネオユニヴァース","Neo Universe"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"爱如往昔","生日":"5月21日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里B  中距离A   长距离B","跑法适性":"逃F  先行A  差A  追C"}},{"id":"289","name":"菱钻奇宝","portrait":"菱钻奇宝","aliases":["菱钻奇宝","ヒシミラクル","Hishi Miracle","菱奇蹟","菱奇宝","菱鑽奇寶","菱奇迹","胖奇迹"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"烈焰快驹","生日":"3月31日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里G  中距离A   长距离A","跑法适性":"逃G  先行C  差A  追B"}},{"id":"290","name":"跳舞城","portrait":"跳舞城","aliases":["跳舞城","タップダンスシチー","Tap Dance City","踢踏城市"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"大拓太阳神","生日":"3月16日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里E  中距离A   长距离A","跑法适性":"逃A  先行B  差F  追G"}},{"id":"291","name":"大鸣大放","portrait":"大鸣大放","aliases":["大鸣大放","ドゥラメンテ","Duramente","大鳴大放","鸣声雷动"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"里见皇冠","生日":"5月2日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里A  中距离A   长距离C","跑法适性":"逃G  先行C  差A  追A"}},{"id":"292","name":"莱茵力量","portrait":"莱茵力量","aliases":["莱茵力量","ラインクラフト","Rhein Kraft","萊茵實力","莱茵工艺"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"西沙里奥","生日":"4月4日","场地适性":"草地A  泥地G","距离适性":"短距离A  英里A  中距离B   长距离G","跑法适性":"逃E  先行A  差C  追G"}},{"id":"293","name":"西沙里奥","portrait":"西沙里奥","aliases":["西沙里奥","シーザリオ","Cesario","西薩里奧","切萨里奥","日本的Super Star","西沙","特别周空中型","水属性特别周","西沙里on/off"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"莱茵力量","生日":"3月31日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里A  中距离A   长距离F","跑法适性":"逃G  先行A  差A  追C"}},{"id":"294","name":"空中救世主","portrait":"空中救世主","aliases":["空中救世主","エアメサイア","Air Messiah","空中彌賽亞","空中弥赛亚"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"强击","生日":"2月4日","场地适性":"草地A  泥地G","距离适性":"短距离C  英里B  中距离A   长距离G","跑法适性":"逃G  先行B  差A  追E"}},{"id":"295","name":"勇敢之心","portrait":"勇敢之心","aliases":["勇敢之心","デアリングハート","Daring Heart"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"房一潘多拉","生日":"3月9日","场地适性":"草地A  泥地D","距离适性":"短距离B  英里A  中距离E   长距离G","跑法适性":"逃D  先行A  差F  追G"}},{"id":"296","name":"房一潘多拉","portrait":"房一潘多拉","aliases":["房一潘多拉","フサイチパンドラ","Fusaichi Pandora","潘多拉","火神"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"勇敢之心","生日":"2月27日","场地适性":"草地A  泥地E","距离适性":"短距离G  英里B  中距离A   长距离G","跑法适性":"逃C  先行A  差B  追F"}},{"id":"297","name":"迷人景致","portrait":"迷人景致","aliases":["迷人景致","ブエナビスタ","Buena Vista","迷人景緻"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"贵妇人","生日":"3月14日","场地适性":"草地A  泥地F","距离适性":"短距离G  英里A  中距离A   长距离C","跑法适性":"逃G  先行B  差A  追A"}},{"id":"298","name":"黄金巨匠","portrait":"黄金巨匠","aliases":["黄金巨匠","オルフェーヴル","Orfevre","黃金巨匠","阿匠","奥尔菲","金色暴君"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"梦之旅","生日":"5月14日","场地适性":"草地A  泥地D","距离适性":"短距离G  英里C  中距离A   长距离A","跑法适性":"逃G  先行F  差A  追A"}},{"id":"299","name":"贵妇人","portrait":"贵妇人","aliases":["贵妇人","ジェンティルドンナ","Gentildonna","貴婦人","冬娜"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"迷人景致","生日":"2月20日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里A  中距离A   长距离A","跑法适性":"逃E  先行A  差A  追D"}},{"id":"300","name":"凯旋芭蕾","portrait":"凯旋芭蕾","aliases":["凯旋芭蕾","ウインバリアシオン","Win Variation","凱旋芭蕾","红苹果"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"高尚骏逸","生日":"4月10日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里E  中距离A   长距离A","跑法适性":"逃G  先行E  差A  追A"}},{"id":"301","name":"爱慕律动","portrait":"爱慕律动","aliases":["爱慕律动","アドマイヤグルーヴ","Admire Groove","愛慕律動"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"红色梦想","生日":"4月30日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里B  中距离A   长距离G","跑法适性":"逃G  先行B  差A  追C"}},{"id":"302","name":"梦之旅","portrait":"梦之旅","aliases":["梦之旅","ドリームジャーニー","Dream Journey","夢之旅","梦旅","老大哥"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"黄金巨匠","生日":"2月24日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里C  中距离A   长距离A","跑法适性":"逃G  先行G  差A  追C"}},{"id":"303","name":"金镇之光","portrait":"金镇之光","aliases":["金镇之光","カルストンライトオ","Calstone Light O","浮岩光王","轻石光王","浮石光王"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"多旺达","生日":"5月3日","场地适性":"草地A  泥地G","距离适性":"短距离A  英里D  中距离G   长距离G","跑法适性":"逃A  先行C  差G  追G"}},{"id":"304","name":"多旺达","portrait":"多旺达","aliases":["多旺达","デュランダル","Durandal","杜蘭達爾","杜兰达尔","多汪达"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"金镇之光","生日":"5月25日","场地适性":"草地A  泥地G","距离适性":"短距离A  英里A  中距离F   长距离G","跑法适性":"逃G  先行G  差C  追A"}},{"id":"305","name":"真诚","portrait":"真诚","aliases":["真诚","ジェニュイン","Genuine","真誠"],"fields":{"种族":"马娘","生日":"4月28日","场地适性":"草地？  泥地？","距离适性":"短距离？  英里？  中距离？   长距离？","跑法适性":"逃？  先行？  差？  追？"}},{"id":"306","name":"吹波糖","portrait":"吹波糖","aliases":["吹波糖","バブルガムフェロー","Bubble Gum Fellow","泡泡糖小子"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"超常骏骥","生日":"4月11日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里A  中距离A   长距离G","跑法适性":"逃E  先行A  差B  追G"}},{"id":"307","name":"樱花千岁王","portrait":" 樱花千岁王","aliases":["樱花千岁王","サクラチトセオー","Sakura Chitose O","櫻花千歲王"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","生日":"5月11日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里A  中距离A   长距离D","跑法适性":"逃G  先行C  差A  追A"}},{"id":"308","name":"超常骏骥","portrait":"超常骏骥","aliases":["超常骏骥","フェノーメノ","Fenomeno","超常駿驥","黑豆","承太郎"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"美浦宿舍","室友":"无吹波糖","生日":"4月20日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里G  中距离A   长距离A","跑法适性":"逃C  先行A  差E  追C"}},{"id":"309","name":"防爆装束","portrait":"防爆装束","aliases":["防爆装束","ブラストワンピース","Blast Onepiece","疾風裝束","肥爆"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"杏目","生日":"4月2日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里D  中距离A   长距离B","跑法适性":"逃G  先行A  差A  追D"}},{"id":"310","name":"杏目","portrait":"杏目","aliases":["杏目","アーモンドアイ","Almond Eye","杏目","俺们的爱","特雷森卷王"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","室友":"防爆装束","生日":"3月10日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里A  中距离A   长距离F","跑法适性":"逃G  先行A  差A  追D"}},{"id":"311","name":"旺紫丁","portrait":"旺紫丁","aliases":["旺紫丁","ラッキーライラック","Lucky Lilac","幸運歐丁香","幸运丁香","肥香"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"信念","生日":"4月3日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里A  中距离A   长距离C","跑法适性":"逃F  先行A  差A  追G"}},{"id":"312","name":"放声欢呼","portrait":"放声欢呼","aliases":["放声欢呼","グランアレグリア","Gran Alegria","放聲歡呼"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","生日":"1月24日","场地适性":"草地A  泥地G","距离适性":"短距离A  英里A  中距离C   长距离G","跑法适性":"逃F  先行A  差A  追B"}},{"id":"313","name":"唯独爱你","portrait":"唯独爱你","aliases":["唯独爱你","ラヴズオンリーユー","Loves Only You","唯獨愛你"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"创世驹","生日":"3月26日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离F","跑法适性":"逃G  先行A  差A  追G"}},{"id":"314","name":"创世驹","portrait":"创世驹","aliases":["创世驹","クロノジェネシス","Chrono Genesis","時代創世","創世駒","阿创","创姐姐","小创","笔者C"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"唯独爱你","生日":"3月6日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里B  中距离A   长距离A","跑法适性":"逃G  先行A  差C  追E"}},{"id":"315","name":"机伶金花","portrait":"机伶金花","aliases":["机伶金花","カレンブーケドール","Curren Bouquetd'or","機伶金花"],"fields":{"学年":"中等部","所属宿舍":"美浦宿舍","室友":"也文摄辉","生日":"4月25日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里B  中距离A   长距离B","跑法适性":"逃E  先行A  差B  追G"}},{"id":"316","name":"黄金旅程","portrait":"黄金旅程","aliases":["黄金旅程","ステイゴールド","Stay Gold","黃金旅程","ステゴ","老黄金","黄金爹","旅程子"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"黄金船","生日":"3月24日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里G  中距离A   长距离A","跑法适性":"逃G  先行B  差A  追C"}},{"id":"317","name":"红色梦想","portrait":"红色梦想","aliases":["红色梦想","レッドディザイア","Red Desire","紅色夢想"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"爱慕律动","生日":"4月19日","场地适性":"草地A  泥地B","距离适性":"短距离G  英里A  中距离A   长距离F","跑法适性":"逃G  先行B  差A  追F"}},{"id":"318","name":"神业","portrait":"神业","aliases":["神业","キセキ","Kiseki","神業","丰也丰"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"洛林军歌","生日":"5月13日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离A","跑法适性":"逃A  先行B  差A  追E"}},{"id":"319","name":"青春永驻","portrait":"青春永驻","aliases":["青春永驻","フォーエバーヤング","Forever Young","青春永駐"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","生日":"2月24日","场地适性":"草地G  泥地A","距离适性":"短距离G  英里A  中距离A   长距离G","跑法适性":"逃C  先行A  差B  追D"}},{"id":"320","name":"洛林军歌","portrait":"洛林军歌","aliases":["洛林军歌","マルシュロレーヌ","Marche Lorraine","洛林軍歌","マルちゃん"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"神业","生日":"2月4日","场地适性":"草地D  泥地A","距离适性":"短距离G  英里A  中距离A   长距离G","跑法适性":"逃D  先行A  差A  追F"}},{"id":"321","name":"神威启示","portrait":"神威启示","aliases":["神威启示","エピファネイア","Epiphaneia","神威啟示"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"统治地位","生日":"2月11日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里E  中距离A   长距离A","跑法适性":"逃D  先行A  差B  追G"}},{"id":"322","name":"标志名驹","portrait":"标志名驹","aliases":["标志名驹","ロゴタイプ","Logotype","標誌名駒","Logo"],"fields":{"种族":"马娘","所属宿舍":"栗东宿舍","生日":"3月10日"}},{"id":"323","name":"比萨胜驹","portrait":"比萨胜驹","aliases":["比萨胜驹","ヴィクトワールピサ","Victoire Pisa","比薩勝駒"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"万籁争鸣","生日":"3月31日","场地适性":"草地A  泥地A","距离适性":"短距离G  英里B  中距离A   长距离B","跑法适性":"逃G  先行A  差A  追E"}},{"id":"324","name":"玫瑰帝国","portrait":"玫瑰帝国","aliases":["玫瑰帝国","ローズキングダム","Rose Kingdom","玫瑰帝國","玫瑰王国"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","生日":"5月10日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里A  中距离A   长距离C","跑法适性":"逃G  先行A  差B  追G"}},{"id":"325","name":"统治地位","portrait":"统治地位","aliases":["统治地位","ルーラーシップ","Rulership","統治地位","噜啦船","尺子船","船生导师","邪恶小帽","低俗骏逸"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","室友":"神威启示","生日":"5月15日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里B  中距离A   长距离B","跑法适性":"逃G  先行A  差A  追A"}},{"id":"326","name":"乐透心","portrait":"乐透心","aliases":["乐透心","エフフォーリア","Efforia","F4","艾芙","击坠王","樂透心"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","生日":"3月10日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离A","跑法适性":"逃F  先行A  差A  追G"}},{"id":"327","name":"领衔","portrait":"领衔","aliases":["领衔","タイトルホルダー","Titleholder","領銜"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"美浦宿舍","生日":"2月10日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离A","跑法适性":"逃A  先行A  差G  追G"}},{"id":"328","name":"蝴蝶兰","portrait":"蝴蝶兰","aliases":["蝴蝶兰","ファレノプシス","Phalaenopsis","蝴蝶蘭","菲莉丝"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","室友":"吹波糖","生日":"4月4日","场地适性":"草地A  泥地F","距离适性":"短距离D  英里C  中距离A   长距离F","跑法适性":"逃G  先行A  差A  追C"}},{"id":"329","name":"玛莲必胜","portrait":"玛莲必胜","aliases":["玛莲必胜","ウインマリリン","Win Marilyn","瑪蓮必勝"],"fields":{"种族":"马娘","所属宿舍":"美浦宿舍","生日":"5月23日","场地适性":"草地A  泥地G","距离适性":"短距离G  英里F  中距离A   长距离A","跑法适性":"逃B  先行A  差C  追G"}},{"id":"330","name":"快乐米可","portrait":"快乐米可","aliases":["快乐米可","ハッピーミーク","Happy Meek","快樂溫順","小白马"],"fields":{"种族":"马娘","场地适性":"草地A  泥地A","距离适性":"短距离A  英里A  中距离A   长距离A","跑法适性":"逃A  先行A  差A  追A"}},{"id":"331","name":"苦涩糖衣","portrait":"苦涩糖衣","aliases":["苦涩糖衣","ビターグラッセ","微苦糖渍","苦味糖衣","狗拳","Bitter Glasse"],"fields":{"种族":"马娘","场地适性":"草地A  泥地A","距离适性":"短距离A  英里A  中距离A   长距离A","跑法适性":"逃A  先行A  差A  追A"}},{"id":"332","name":"小小圆茧","portrait":"小小圆茧","aliases":["小小圆茧","リトルココン","小巧圆茧","Little Cocon"],"fields":{"场地适性":"草地A  泥地A","距离适性":"短距离A  英里A  中距离A   长距离A","跑法适性":"逃A  先行A  差A  追A"}},{"id":"333","name":"桐生院葵","portrait":"桐生院葵","aliases":["桐生院葵","桐生院葵","Kiryuin Aoi","桐生院","桐生院训练员"],"fields":{"职位":"中央特雷森学园训练员"}},{"id":"334","name":"秋川弥生","portrait":"秋川弥生","aliases":["秋川弥生","秋川やよい","Akikawa Yayoi","特雷森学园理事长","理事长","秋川","弥生"],"fields":{"种族":"人类","职位":"中央特雷森学园的理事长兼校长"}},{"id":"335","name":"㭴本理子","portrait":"㭴本理子","aliases":["㭴本理子","樫本理子","Kashimoto Riko","代理理事长","㭴本","理子"],"fields":{"种族":"人类","职位":"中央特雷森学园代理理事长"}},{"id":"336","name":"乙名史悦子","portrait":"乙名史悦子","aliases":["乙名史悦子","乙名史悦子","Otonashi Etsuko","乙名记者"],"fields":{"种族":"人类"}},{"id":"337","name":"安心泽刺刺美","portrait":"安心泽刺刺美","aliases":["安心泽刺刺美","安心沢刺々美","Anshinzawa Sasami","可疑分子","庸医"],"fields":{}},{"id":"338","name":"赤坂美聪","portrait":"赤坂美聪","aliases":["赤坂美聪","赤坂美聡","Misato Akasaka","あかさか みさと","实况解说赤坂小姐"],"fields":{}},{"id":"339","name":"细江纯子","portrait":"细江纯子","aliases":["细江纯子","細江純子","Junko Hosoe","ほそえ じゅんこ","纯子"],"fields":{"种族":"人类"}},{"id":"340","name":"安心泽美丽","portrait":"安心泽美丽","aliases":["安心泽美丽","ビューティー安心沢","Beauty Anshinzawa"],"fields":{"种族":"人类"}},{"id":"341","name":"拜耶尔土耳其","portrait":"拜耶尔土耳其","aliases":["拜耶尔土耳其","バイアリーターク","Byerley Turk"],"fields":{"种族":"AI"}},{"id":"342","name":"达利阿拉伯","portrait":"达利阿拉伯","aliases":["达利阿拉伯","ダーレーアラビアン","Darley Arabian","达雷阿拉伯"],"fields":{"种族":"AI"}},{"id":"343","name":"高多芬阿拉伯","portrait":"高多芬阿拉伯","aliases":["高多芬阿拉伯","Godolphin Arabian","ゴドルフィンアラビアン"],"fields":{"种族":"AI"}},{"id":"344","name":"光辉致意","portrait":"光辉致意","aliases":["光辉致意","ライトハロー","Light Hello","明亮光暈"],"fields":{"种族":"马娘"}},{"id":"345","name":"佐岳芽衣","portrait":"佐岳芽衣","aliases":["佐岳芽衣","佐岳メイ","Mei Satake","佐岳鳴"],"fields":{"种族":"人类"}},{"id":"346","name":"金星公园","portrait":"金星公园","aliases":["金星公园","ヴェニュスパーク","Venus Paques","金星復活節","女神公园","维纳斯公园","卓芙","法国帝宝","Venus Park"],"fields":{"种族":"马娘"}},{"id":"347","name":"望族","portrait":"望族","aliases":["望族","モンジュー","Montjeu","蒙丘"],"fields":{"种族":"马娘"}},{"id":"348","name":"伟大女王","portrait":"伟大女王","aliases":["伟大女王","リガントーナ","Rigantona","偉大女王"],"fields":{"种族":"马娘"}},{"id":"349","name":"索侬艾尔菲","portrait":"索侬艾尔菲","aliases":["索侬艾尔菲","ソノンエルフィー","Sonon Elfie","索儂愛爾菲"],"fields":{"种族":"马娘"}},{"id":"350","name":"都留岐凉花","portrait":"都留岐凉花","aliases":["都留岐凉花","都留岐涼花","Ryoka Tsurugi","つるぎりょうか"],"fields":{"种族":"人类"}},{"id":"351","name":"蜜糖灯光","portrait":"蜜糖灯光","aliases":["蜜糖灯光","シュガーライツ","Sugar Lights","蜜糖燈光"],"fields":{"种族":"马娘"}},{"id":"352","name":"ST-2","portrait":"ST-2","aliases":["ST-2","サティ"],"fields":{"种族":"机械赛马娘"}},{"id":"353","name":"海塞克","portrait":"海塞克","aliases":["海塞克","ハイセイコー","Haiseiko","俳成功"],"fields":{"种族":"马娘"}},{"id":"354","name":"圣烈特","portrait":"圣烈特","aliases":["圣烈特","セントライト","Saint Lite","聖烈特"],"fields":{"种族":"马娘"}},{"id":"355","name":"速度象征","portrait":"速度象征","aliases":["速度象征","スピードシンボリ","Speed Symboli"],"fields":{"种族":"马娘"}},{"id":"356","name":"塔可拜茵","portrait":"塔可拜茵","aliases":["塔可拜茵","タッカーブライン","Tucker Bryne"],"fields":{"种族":"马娘"}},{"id":"357","name":"保科健子","portrait":"保科健子","aliases":["保科健子","保科健子","Kiyoko Hoshina","ほしなきよこ"],"fields":{"种族":"人类"}},{"id":"358","name":"汤之花绽放","portrait":"汤之花绽放","aliases":["汤之花绽放","ユノハナブルーム","Yunohana Bloom","汤之花"],"fields":{"种族":"马娘"}},{"id":"359","name":"娱乐场","portrait":"娱乐场","aliases":["娱乐场","カジノドライヴ","Casino Drive"],"fields":{"种族":"马娘"}},{"id":"360","name":"吾妻","portrait":"吾妻","aliases":["吾妻","吾妻","Azuma"],"fields":{"种族":"马娘"}},{"id":"361","name":"里见纺","portrait":"里见纺","aliases":["里见纺","纺小姐","里见训练员"],"fields":{}},{"id":"362","name":"布卢瓦耶","portrait":"布卢瓦耶","aliases":["布卢瓦耶","ブロワイエ","Broyer"],"fields":{"种族":"马娘"}},{"id":"363","name":"遮阳帽","portrait":"遮阳帽","aliases":["遮阳帽","サンバイザー","Sun Visor","防晒帽"],"fields":{"种族":"马娘"}},{"id":"364","name":"皇后贝雷","portrait":"皇后贝雷","aliases":["皇后贝雷","クイーンベレー","Queen Berry","贝雷女皇","贝雷女王","灵巧贝雷"],"fields":{"种族":"马娘"}},{"id":"365","name":"桥式压缩","portrait":"桥式压缩","aliases":["桥式压缩","ブリッジコンプ","Bridge Comp","大桥竣工","大桥压缩"],"fields":{"种族":"马娘","场地适性":"草地B  泥地G","距离适性":"短距离B  英里C  中距离G   长距离G","跑法适性":"逃B  先行C  差D  追E"}},{"id":"366","name":"崭新光辉","portrait":"崭新光辉","aliases":["崭新光辉","ベルノライト","Belno Light","双铃莱特","双铃光辉","崭新小姐","光辉","双B"],"fields":{"种族":"马娘","学年":"高等部","所属宿舍":"栗东宿舍","生日":"5月22日","场地适性":"草地G  泥地A","距离适性":"短距离A  英里B  中距离F   长距离G","跑法适性":"逃B  先行A  差F  追G"}},{"id":"367","name":"藤正进行曲","portrait":"藤正进行曲","aliases":["藤正进行曲","フジマサマーチ","Fujimasa March","藤政行进"],"fields":{"种族":"马娘","学年":"高等部","生日":"4月5日","场地适性":"草地G  泥地A","距离适性":"短距离A  英里B  中距离E   长距离G","跑法适性":"逃A  先行D  差G  追G"}},{"id":"368","name":"诺伦王牌","portrait":"诺伦王牌","aliases":["诺伦王牌","ノルンエース","Norn Ace","诺伦"],"fields":{"种族":"马娘","学年":"高等部","室友":"小栗帽（笠松特雷森学园时期）","生日":"5月10日","场地适性":"草地G  泥地A","距离适性":"短距离D  英里A  中距离B   长距离G","跑法适性":"逃C  先行B  差A  追G"}},{"id":"369","name":"鲁迪乐摩","portrait":"鲁迪乐摩","aliases":["鲁迪乐摩","ルディレモーノ","Rudy Lemono","卢迪雷莫诺","鲁迪"],"fields":{"种族":"马娘","学年":"高等部","生日":"5月10日","场地适性":"草地G  泥地A","距离适性":"短距离C  英里A  中距离B   长距离G","跑法适性":"逃B  先行A  差D  追G"}},{"id":"370","name":"迷你女士","portrait":"迷你女士","aliases":["迷你女士","ミニーザレディ","Mini the Lady","玲珑淑女"],"fields":{"种族":"马娘","学年":"高等部","生日":"5月10日","场地适性":"草地G  泥地A","距离适性":"短距离A  英里B  中距离D   长距离G","跑法适性":"逃A  先行C  差B  追F"}},{"id":"371","name":"狄杜射手","portrait":"狄杜射手","aliases":["狄杜射手","ディクタストライカ","Dicta Striker","狄杜强袭","狄杜前锋"],"fields":{"种族":"马娘","学年":"高等部","生日":"4月28日","场地适性":"草地A  泥地G","距离适性":"短距离A  英里A  中距离B   长距离C","跑法适性":"逃G  先行B  差A  追B"}},{"id":"372","name":"黑色艾尔","portrait":"黑色艾尔","aliases":["黑色艾尔","ブラッキーエール","Black Ale","漆黑嘶嚎","玄色声援"],"fields":{"种族":"马娘","学年":"高等部","生日":"4月25日","场地适性":"草地A  泥地G","距离适性":"短距离F  英里A  中距离A   长距离G","跑法适性":"逃F  先行A  差A  追C"}},{"id":"373","name":"川村日和","portrait":"川村日和","aliases":["川村日和","川村日和","Hiyori Kawamura","かわむらひより"],"fields":{"种族":"人类"}},{"id":"374","name":"小宫山胜美","portrait":"小宫山胜美","aliases":["小宫山胜美","小宮山勝美","Masami Komiyama","こみやままさみ"],"fields":{"种族":"人类"}},{"id":"375","name":"奈濑文乃","portrait":"奈濑文乃","aliases":["奈濑文乃","奈瀬文乃","Fumino Nase","なせふみの"],"fields":{}},{"id":"376","name":"名君司","portrait":"名君司","aliases":["名君司","メイクンツカサ","Meikun Tsukasa"],"fields":{"种族":"马娘","场地适性":"草地A  泥地G","距离适性":"短距离G  英里B  中距离A   长距离A","跑法适性":"逃G  先行A  差A  追C"}},{"id":"377","name":"技艺万象","portrait":"技艺万象","aliases":["技艺万象","クラフトユニヴァ","Kraft Univer"],"fields":{"种族":"马娘","学年":"高等部","场地适性":"草地A  泥地G","距离适性":"短距离C  英里A  中距离A   长距离C","跑法适性":"逃F  先行A  差A  追D"}},{"id":"378","name":"真神汉尼拔","portrait":"真神汉尼拔","aliases":["真神汉尼拔","ゴッドハンニバル","God Hannibal"],"fields":{"种族":"马娘","场地适性":"草地A  泥地B","距离适性":"短距离D  英里B  中距离A   长距离A","跑法适性":"逃B  先行A  差A  追D"}},{"id":"379","name":"听命汝主","portrait":"听命汝主","aliases":["听命汝主","オベイユアマスター","Obey Your Master","遵从恩主","谨遵主愿"],"fields":{"种族":"马娘","场地适性":"草地A  泥地D","距离适性":"短距离G  英里D  中距离A   长距离B","跑法适性":"逃G  先行A  差A  追F"}},{"id":"380","name":"东尼碧安卡","portrait":"东尼碧安卡","aliases":["东尼碧安卡","トニビアンカ","Toni Bianca"],"fields":{"种族":"马娘","场地适性":"草地A  泥地G","距离适性":"短距离G  英里E  中距离A   长距离A","跑法适性":"逃G  先行B  差A  追B"}},{"id":"381","name":"月光露娜希","portrait":"月光露娜希","aliases":["月光露娜希","ムーンライトルナシー","Moonlight Lunacy"],"fields":{"种族":"马娘","场地适性":"草地A  泥地G","距离适性":"短距离G  英里E  中距离A   长距离A","跑法适性":"逃G  先行D  差A  追A"}},{"id":"382","name":"艾城荣耀","portrait":"艾城荣耀","aliases":["艾城荣耀","エラズリープライド","Ellerslie Pride"],"fields":{"种族":"马娘","场地适性":"草地A  泥地G","距离适性":"短距离G  英里C  中距离A   长距离A","跑法适性":"逃G  先行A  差A  追F"}},{"id":"383","name":"米雪宝贝","portrait":"米雪宝贝","aliases":["米雪宝贝","ミシェルマイベイビー","Michelle My Baby"],"fields":{"种族":"赛马娘","场地适性":"草地A  泥地G","距离适性":"短距离F  英里C  中距离A   长距离A","跑法适性":"逃F  先行A  差A  追C"}},{"id":"384","name":"艾琳卫士","portrait":"艾琳卫士","aliases":["艾琳卫士"],"fields":{"种族":"马娘"}},{"id":"385","name":"微小幸福","portrait":"微小幸福","aliases":["微小幸福","幸福酱","幸福酱酱","幸福同学","微小同学"],"fields":{"种族":"马娘","学年":"中等部","所属宿舍":"栗东宿舍","生日":"3月12日","场地适性":"草地A  泥地A","距离适性":"短距离C  英里B  中距离A   长距离A","跑法适性":"逃A  先行A  差D  追A"}},{"id":"388","name":"西崎龙","portrait":"西崎龙","aliases":["西崎龙","西崎リュウ","Nishizaki Ryū","冲野T"],"fields":{"种族":"人类"}},{"id":"389","name":"南坂","portrait":"南坂","aliases":["南坂","みなみざか","Minamizaka"],"fields":{"种族":"人类"}},{"id":"390","name":"黑沼","portrait":"黑沼","aliases":["黑沼","くろぬま","Kuronuma"],"fields":{"种族":"人类"}},{"id":"391","name":"冲田","portrait":"冲田","aliases":["冲田","冲田训练员","沖田トレーナー","Trainer Okita"],"fields":{"种族":"人类"}},{"id":"392","name":"田边","portrait":"田边","aliases":["田边","田边训练员","タナベトレーナー","Trainer Tanabe","田边叔","边叔"],"fields":{"种族":"人类"}},{"id":"393","name":"北原穰","portrait":"北原穰","aliases":["北原穰","Jo Kitahara","きたはらじょう","北原","北原琼斯"],"fields":{"种族":"人类"}},{"id":"394","name":"六平银次郎","portrait":"六平银次郎","aliases":["六平银次郎","六平銀次郎","Ginjirou Musaka","むさか ぎんじろう","六平","银次郎","六平先生","六儿叔","六平叔","六平训练员","妖精教父"],"fields":{"种族":"人类"}},{"id":"395","name":"藤井泉助","portrait":"藤井泉助","aliases":["藤井泉助","藤井泉助","Sensuke Fujii","ふじいせんすけ","泉助","藤井","藤井先生"],"fields":{"种族":"人类"}},{"id":"396","name":"柴崎宏壹","portrait":"柴崎宏壹","aliases":["柴崎宏壹","柴崎宏壱","Kouichi Shibasaki","柴崎","宏壹"],"fields":{"种族":"人类"}},{"id":"397","name":"师范代（本名不详）","portrait":"师范代（本名不详）","aliases":["师范代","はんだい"],"fields":{"种族":"人类"}},{"id":"398","name":"小内忠","portrait":"小内忠","aliases":["小内忠","Tadashi Kouchi"],"fields":{"种族":"人类"}}]);
+</script>
+<script>window.umaOfficialRacewear = Object.freeze({
+  "186": {
+    "name": "伏特加",
+    "file": "official-racewear-vodka",
+    "page": "https://umamusume.jp/character/vodka",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/d1fda143d78c4c9d8eaddb52d0ba1b29/vodka_02.png"
+  },
+  "189": {
+    "name": "神鹰",
+    "file": "official-racewear-elcondorpasa",
+    "page": "https://umamusume.jp/character/elcondorpasa",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/36a8b525b7fe4365823574d3d748a57c/elcondorpasa_02.png"
+  },
+  "262": {
+    "name": "狂怒乐章",
+    "file": "official-racewear-furioso",
+    "page": "https://umamusume.jp/character/furioso",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/25760b04298446ef8b1e15e8512da510/furioso_02.png"
+  },
+  "264": {
+    "name": "希望之城",
+    "file": "official-racewear-espoircity",
+    "page": "https://umamusume.jp/character/espoircity",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/336b8d8ac65f4867a1d9b25747205b29/espoircity_02_2.png"
+  },
+  "278": {
+    "name": "信念",
+    "file": "official-racewear-believe",
+    "page": "https://umamusume.jp/character/believe",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/3136a8d8d2e24458a4ffd8cc9c1415d7/believe_02.png"
+  },
+  "286": {
+    "name": "莱斯莱斯",
+    "file": "official-racewear-royceandroyce",
+    "page": "https://umamusume.jp/character/royceandroyce",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/db818ee75f80477ca84c6d6afcaf5e6f/royceandroyce_02.png"
+  },
+  "288": {
+    "name": "新宇宙",
+    "file": "official-racewear-neouniverse",
+    "page": "https://umamusume.jp/character/neouniverse",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/98506fd845774025a35234448c248c5d/neouniverse_02.png"
+  },
+  "289": {
+    "name": "菱钻奇宝",
+    "file": "official-racewear-hishimiracle",
+    "page": "https://umamusume.jp/character/hishimiracle",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/6d59b37e71b34690bb4946d9146e8957/hishimiracle_02.png"
+  },
+  "294": {
+    "name": "空中救世主",
+    "file": "official-racewear-airmessiah",
+    "page": "https://umamusume.jp/character/airmessiah",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/9d5f7649f2b94d929770c33e66bf482c/airmessiah_02.png"
+  },
+  "295": {
+    "name": "勇敢之心",
+    "file": "official-racewear-daringheart",
+    "page": "https://umamusume.jp/character/daringheart",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/01288e4868ef4ae695425180eda7ceda/daringheart_02.png"
+  },
+  "297": {
+    "name": "迷人景致",
+    "file": "official-racewear-buenavista",
+    "page": "https://umamusume.jp/character/buenavista",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/41d830aecd0145f898987aee7b40fc08/buenavista_02.png"
+  },
+  "301": {
+    "name": "爱慕律动",
+    "file": "official-racewear-admiregroove",
+    "page": "https://umamusume.jp/character/admiregroove",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/cebf37f32c6e4b12a238600b2e09f7b1/admiregroove_02.png"
+  },
+  "306": {
+    "name": "吹波糖",
+    "file": "official-racewear-bubblegumfellow",
+    "page": "https://umamusume.jp/character/bubblegumfellow",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/9aecc4a43a05408e80c8acc346f03aa3/bubblegumfellow_02.png"
+  },
+  "307": {
+    "name": "樱花千岁王",
+    "file": "official-racewear-sakurachitoseo",
+    "page": "https://umamusume.jp/character/sakurachitoseo",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/0ccafb3b9f584c9692948eb54635b10c/sakurachitoseo_02.png"
+  },
+  "319": {
+    "name": "青春永驻",
+    "file": "official-racewear-foreveryoung",
+    "page": "https://umamusume.jp/character/foreveryoung",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/9e4c1db04cdb4722bc545ee778ba38e6/foreveryoung_02.png"
+  },
+  "322": {
+    "name": "标志名驹",
+    "file": "official-racewear-logotype",
+    "page": "https://umamusume.jp/character/logotype",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/d089abbdc94c48b897bd459194a641f1/logotype_02.png"
+  },
+  "323": {
+    "name": "比萨胜驹",
+    "file": "official-racewear-victoirepisa",
+    "page": "https://umamusume.jp/character/victoirepisa",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/419bbb05ec1d43429cfffecd7daf12a6/victoirepisa_02.png"
+  },
+  "329": {
+    "name": "玛莲必胜",
+    "file": "official-racewear-winmarilyn",
+    "page": "https://umamusume.jp/character/winmarilyn",
+    "image": "https://images.microcms-assets.io/assets/973fc097984b400db8729642ddff5938/1b8a57c394a14382baeaf0b715abefee/winmarilyn_02.png"
+  }
+});
+</script>
+<script>window.umaOfficialAnimePortraits = Object.freeze({
+  "195": {
+    "name": "骏川手纲",
+    "file": "official-anime-195",
+    "page": "https://anime-cinderellagray.com/character/?type=2&i=11",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/f339df0daafe45f0a4411e22768a89b4/%E9%A7%BF%E5%B7%9D%E3%81%9F%E3%81%A5%E3%81%AA.jpg",
+    "still": true
+  },
+  "366": {
+    "name": "崭新光辉",
+    "file": "official-anime-366",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=1",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/7c672f42f6ad4b92b93bbd1daacb0187/modal_img2-2.png",
+    "still": false
+  },
+  "367": {
+    "name": "藤正进行曲",
+    "file": "official-anime-367",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=4",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/a735d62c9c7549f7a115a8583fc509c7/modal_img5-2.png",
+    "still": false
+  },
+  "368": {
+    "name": "诺伦王牌",
+    "file": "official-anime-368",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=5",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/8508ec6fe4a74f6c958d698320c8e7ee/modal_img6.png",
+    "still": false
+  },
+  "369": {
+    "name": "鲁迪乐摩",
+    "file": "official-anime-369",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=6",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/04515e7766464c63b3e87af54c0df0b2/modal_img7.png",
+    "still": false
+  },
+  "370": {
+    "name": "迷你女士",
+    "file": "official-anime-370",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=7",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/51bacce6fe084dd3a9a82ee0e0885210/modal_img8.png",
+    "still": false
+  },
+  "371": {
+    "name": "狄杜射手",
+    "file": "official-anime-371",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=13",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/1499ef51a5ae40c19a997c0638760bcd/modal_img14.png",
+    "still": false
+  },
+  "372": {
+    "name": "黑色艾尔",
+    "file": "official-anime-372",
+    "page": "https://anime-cinderellagray.com/character/?type=1&i=0",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/d5695f834e2f4969aa50063643704615/%E3%83%96%E3%83%A9%E3%83%83%E3%82%AD%E3%83%BC%E3%82%A8%E3%83%BC%E3%83%AB.jpg",
+    "still": true
+  },
+  "373": {
+    "name": "川村日和",
+    "file": "official-anime-373",
+    "page": "https://anime-cinderellagray.com/character/?type=2&i=1",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/aa7452b942334bfb8c2cd726b7796214/%E5%B7%9D%E6%9D%91%E2%BD%87%E5%92%8C.jpg",
+    "still": true
+  },
+  "374": {
+    "name": "小宫山胜美",
+    "file": "official-anime-374",
+    "page": "https://anime-cinderellagray.com/character/?type=2&i=4",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/0137b1bb2ae1428f9673d49150f676e6/%E2%BC%A9%E5%AE%AE%E2%BC%AD%E5%8B%9D%E7%BE%8E.jpg",
+    "still": true
+  },
+  "375": {
+    "name": "奈濑文乃",
+    "file": "official-anime-375",
+    "page": "https://anime-cinderellagray.com/character/?type=2&i=5",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/e2922583c45147d59185056c739a9e03/%2314-3.jpg",
+    "still": true
+  },
+  "376": {
+    "name": "名君司",
+    "file": "official-anime-376",
+    "page": "https://anime-cinderellagray.com/character/?type=1&i=1",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/3b4591db77ce458fb3b3a901e33bb88b/%E3%83%A1%E3%82%A4%E3%82%AF%E3%83%B3%E3%83%84%E3%82%AB%E3%82%B5.jpg",
+    "still": true
+  },
+  "377": {
+    "name": "技艺万象",
+    "file": "official-anime-377",
+    "page": "https://anime-cinderellagray.com/character/?type=1&i=2",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/777c90982b3e4c83ba4d857e413a4717/%E3%82%AF%E3%83%A9%E3%83%95%E3%83%88%E3%83%A6%E3%83%8B%E3%83%B4%E3%82%A1.jpg",
+    "still": true
+  },
+  "378": {
+    "name": "真神汉尼拔",
+    "file": "official-anime-378",
+    "page": "https://anime-cinderellagray.com/character/?type=1&i=3",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/92fd63e4f41248b0bfcf31ebf5f60c7c/%E3%82%B4%E3%83%83%E3%83%89%E3%83%8F%E3%83%B3%E3%83%8B%E3%83%90%E3%83%AB.jpg",
+    "still": true
+  },
+  "379": {
+    "name": "听命汝主",
+    "file": "official-anime-379",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=19",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/cbb8a700ea214d7b80ccf2fa4b36e42b/modal_img20.png",
+    "still": false
+  },
+  "380": {
+    "name": "东尼碧安卡",
+    "file": "official-anime-380",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=18",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/38aa9cbc964c403f8c1b0367e265fe3d/modal_img19.png",
+    "still": false
+  },
+  "381": {
+    "name": "月光露娜希",
+    "file": "official-anime-381",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=20",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/9786f461d8d348689b0c56c6c91f2e23/modal_img21.png",
+    "still": false
+  },
+  "382": {
+    "name": "艾城荣耀",
+    "file": "official-anime-382",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=22",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/b79f30c22f6a4f03a024ab653b953c2c/modal_img23.png",
+    "still": false
+  },
+  "383": {
+    "name": "米雪宝贝",
+    "file": "official-anime-383",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=21",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/4ad0c10eab254f30ae36d1cc1a9ff658/modal_img22.png",
+    "still": false
+  },
+  "394": {
+    "name": "六平银次郎",
+    "file": "official-anime-394",
+    "page": "https://anime-cinderellagray.com/character/?type=0&i=3",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/32833e47834c4721947a42bd35b78328/modal_img4.png",
+    "still": false
+  },
+  "395": {
+    "name": "藤井泉助",
+    "file": "official-anime-395",
+    "page": "https://anime-cinderellagray.com/character/?type=2&i=9",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/b7e24c00d8614cd6a31d5433b194be3a/CEG_08_295_H01_00118048.jpg",
+    "still": true
+  },
+  "396": {
+    "name": "柴崎宏壹",
+    "file": "official-anime-396",
+    "page": "https://anime-cinderellagray.com/character/?type=2&i=0",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/db1fac7eb9a8494c909b5a37ca1e38db/%E6%9F%B4%E5%B4%8E%E5%AE%8F%E5%A3%B1.jpg",
+    "still": true
+  },
+  "397": {
+    "name": "师范代（本名不详）",
+    "file": "official-anime-397",
+    "page": "https://anime-cinderellagray.com/character/?type=2&i=3",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/3e1da153d0094239aae96d460ec3d67c/CEG_08_246_H01.mov_00112730.jpg",
+    "still": true
+  },
+  "398": {
+    "name": "小内忠",
+    "file": "official-anime-398",
+    "page": "https://anime-cinderellagray.com/character/?type=2&i=6",
+    "image": "https://images.microcms-assets.io/assets/38fdaa7314784b2d8ae9c5f0b16c202d/b63cc2b008a640a8a3de9d09378af38a/%2320-3.jpg",
+    "still": true
+  }
+});
+</script>
+<script src="uma-known-people.js"></script>
+<script>(() => {
+  'use strict';
+  const items=window.umaCharacterData || [];
+  const portraits=window.umaPortraitCatalog || [];
+  const p=window.umaPreview;
+  const norm=value=>String(value??'').normalize('NFKC').trim().toLowerCase();
+  const byId=new Map(items.map(item=>[item.id,item]));
+  const byName=new Map(items.map(item=>[norm(item.name),item]));
+  const byPortrait=new Map(portraits.filter(item=>item.group==='马娘').map(item=>[norm(item.name),item]));
+  // The card and the supplied portrait pack use different translations for these names.
+  const portraitAliases=new Map([['空中神官','空中神宫'],['黄金城','黄金城市'],['超级小海湾','超级溪流']]);
+  const params=new URLSearchParams(window.umaLocation.search), selected=params.get('known')||params.get('character')||params.get('npc');
+  const portraitFor=item=>[item.name,portraitAliases.get(item.name),item.portrait,...item.aliases].map(a=>byPortrait.get(norm(a))).find(Boolean);
+  const source=(item,small=false)=>{
+    const portrait=window.umaOfficialRacewear?.[item.id] || portraitFor(item) || window.umaOfficialAnimePortraits?.[item.id];
+    return portrait?'assets/portraits/'+portrait.file+(small?'-avatar':'-profile')+'.webp':'';
+  };
+  const own=(item,state)=>{
+    const name=norm(state.name?.split(/[／/（(]/)[0]);
+    return norm(item.name)===name || item.aliases.some(alias=>norm(alias)===name);
+  };
+  const href=(item,state,from)=>own(item,state)?p.href('profile.html'):
+    p.href('profile.html?'+new URLSearchParams({known:umaKnownPeople.norm(item.name),from:from||'home'}));
+  function link(item,label,state,from){
+    const a=document.createElement('a');
+    a.href=href(item,state,from);a.className='character-link';a.textContent=label;
+    a.setAttribute('aria-label','查看'+item.name+'的档案');return a;
+  }
+  const names=[...byName.values()].map(item=>item.name).filter(name=>name.length>=2).sort((a,b)=>b.length-a.length);
+  const escape=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const pattern=names.length?new RegExp(names.map(escape).join('|'),'gu'):null;
+  function content(value,state,from){
+    const text=String(value??''), result=document.createDocumentFragment();
+    let offset=0;
+    for(const matched of pattern ? text.matchAll(pattern) : []){
+      const item=byName.get(norm(matched[0]));
+      if(!item || (!own(item,state) && !window.umaKnownPeople.list(state).has(umaKnownPeople.norm(item.name))))continue;
+      if(/^[a-z]/i.test(matched[0]) && /[a-z]/i.test((text[matched.index-1]||'')+(text[matched.index+matched[0].length]||'')))continue;
+      result.append(text.slice(offset,matched.index),link(item,matched[0],state,from));
+      offset=matched.index+matched[0].length;
+    }
+    result.append(text.slice(offset));
+    return result;
+  }
+  function directory(root,state){
+    const search=root.querySelector('input'), list=root.querySelector('.character-list'), count=root.querySelector('output');
+    function render(){
+      const filter=norm(search.value);
+      const current=selected?byId.get(selected):null;
+      const nearby=norm([state.assigned,state.trainer,state.bonds].filter(Boolean).join(' '));
+      const matches=items.filter(item=>!own(item,state)&&(!filter||[item.name,...item.aliases,item.fields['职位']].some(value=>norm(value).includes(filter))))
+        .sort((a,b)=>Number(nearby.includes(norm(b.name)))-Number(nearby.includes(norm(a.name)))||a.name.localeCompare(b.name,'zh-CN'));
+      count.textContent='找到 '+matches.length+' 位角色';
+      list.replaceChildren(...matches.map(item=>{
+        const a=link(item,item.name,state,'directory'), imgSrc=source(item,true);
+        const icon=document.createElement('span');icon.className='character-thumb';icon.setAttribute('aria-hidden','true');
+        icon.textContent=Array.from(item.name)[0];
+        if(imgSrc){
+          const img=new Image();img.alt='';img.loading='lazy';img.src=imgSrc;
+          img.onerror=()=>img.remove();icon.append(img);
+        }
+        a.prepend(icon);
+        if(current?.id===item.id)a.setAttribute('aria-current','page');
+        return a;
+      }));
+    }
+    search.oninput=render;render();
+  }
+  window.umaCharacters=Object.freeze({selected,item:byId.get(selected),source,content,directory,find:name=>byName.get(norm(name))||items.find(item=>item.aliases.some(a=>norm(a)===norm(name)))});
+})();
+</script>
+<script>(() => {
+  'use strict';
+  const page = document.querySelector('[data-profile-mode],[data-full-profile],[data-hud-portrait],[data-chat-portrait]');
+  const frame = page?.querySelector('.face .in,.ava .in,.stage,.player-card .in');
+  if (!frame) return;
+  const image = frame.querySelector('img');
+  if (!image) return;
+  const official = [[window.umaOfficialRacewear,'官方胜负服'],[window.umaOfficialAnimePortraits,'动画官方角色图']]
+    .flatMap(([entries,group])=>Object.values(entries || {}).map(item => ({...item,id:item.name,group,official:true})));
+  const officialIds = new Set(official.map(item=>item.id));
+  const catalog = [...(window.umaPortraitCatalog || []).filter(item => !officialIds.has(item.id)), ...official];
+  const norm = value => String(value ?? '').normalize('NFKC').trim().toLowerCase();
+  const byId = new Map(catalog.map(item => [norm(item.id), item]));
+  const byName = new Map(catalog.map(item => [norm(item.name), item]));
+  const aliases = new Map([['櫻花進王','樱花进王'], ['東海帝王','东海帝王'], ['特別週','特别周'], ['特别週','特别周']]);
+  const lookup = value => byId.get(norm(value)) || byName.get(aliases.get(norm(value)) || norm(value));
+  const path = (item, thumb = false) => 'assets/portraits/' + item.file + (thumb ? '-sm' : '') + '.webp';
+  const prefix = 'uma-profile-portrait-v1:';
+  const memory = new Map();
+  const uploadType = /^data:image\/(?:webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/;
+  let active;
+  let request = 0;
+
+  function read(key) {
+    if (memory.has(key)) return memory.get(key);
+    try {
+      const value = JSON.parse(localStorage.getItem(prefix + key) || 'null');
+      if (value?.kind === 'catalog' && byId.has(norm(value.value))) return value;
+      if (value?.kind === 'upload' && typeof value.value === 'string' &&
+          value.value.length < 950000 && uploadType.test(value.value)) return value;
+    } catch {}
+    return null;
+  }
+
+  function save(key, value) {
+    memory.set(key, value);
+    try {
+      if (value) localStorage.setItem(prefix + key, JSON.stringify(value));
+      else localStorage.removeItem(prefix + key);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function render() {
+    if(page.hasAttribute('data-full-profile') && window.umaCharacters?.selected)return;
+    const state = window.umaPreview?.get();
+    const name = state?.started ? state.name || '未命名' : page.hasAttribute('data-full-profile') ? '特别周' : '樱花进王';
+    const key = aliases.get(norm(name)) || norm(name);
+    if (active && active.key !== key) {
+      request++;
+      if (dialog?.open) dialog.close();
+    }
+    const choice = read(key);
+    const auto = lookup(state?.started ? state.pose : '') || lookup(name);
+    const item = (choice?.kind === 'catalog' && byId.get(norm(choice.value))) || auto || lookup('mob-unknown');
+    const profile = page.hasAttribute('data-full-profile');
+    const compact = page.classList.contains('up') || page.hasAttribute('data-chat-portrait');
+    const hasAvatar = compact && choice?.kind !== 'upload' && (item?.group === '马娘' || item?.official);
+    const src = choice?.kind === 'upload' ? choice.value : item &&
+      (profile ? 'assets/portraits/' + item.file + '-profile.webp' : hasAvatar ? 'assets/portraits/' + item.file + '-avatar.webp' : path(item, compact));
+    active = { name, key, choice, auto };
+    image.toggleAttribute('data-local-upload', profile && choice?.kind === 'upload');
+    frame.dataset.initial = Array.from(name)[0] || '✦';
+    image.alt = src ? name + '的立绘' : '';
+    if (!src) image.removeAttribute('src');
+    else if (image.getAttribute('src') !== src) image.src = src;
+    page.toggleAttribute('data-portrait-empty', !src || (image.complete && !image.naturalWidth));
+    if (caption) caption.textContent = choice?.kind === 'upload' ? '本地图片' :
+      choice?.kind === 'catalog' ? '已选 · ' + item.name : auto ? '自动 · ' + auto.name : '默认剪影';
+  }
+
+  image.addEventListener('load', () => page.removeAttribute('data-portrait-empty'));
+  image.addEventListener('error', () => page.setAttribute('data-portrait-empty', ''));
+
+  const dialog = page.querySelector('[data-portrait-dialog]');
+  const caption = page.querySelector('[data-portrait-caption]');
+  if (dialog) {
+    const search = dialog.querySelector('input[type="search"]');
+    const group = dialog.querySelector('select');
+    const grid = dialog.querySelector('[data-portrait-grid]');
+    const file = dialog.querySelector('input[type="file"]');
+    const note = dialog.querySelector('[data-portrait-status]');
+    const result = dialog.querySelector('[data-portrait-count]');
+    const feedback = page.querySelector('[data-portrait-feedback]');
+    const el = (tag, text) => Object.assign(document.createElement(tag), {textContent: text});
+    const label = item => item.group === '马娘' ? item.name : item.name + (item.id !== item.name ? ' · ' + item.id : '');
+
+    function showOptions(focusId) {
+      const query = norm(search.value);
+      const items = catalog.filter(item => (!group.value || group.value === item.group) &&
+        (!query || norm(item.name).includes(query) || norm(item.id).includes(query)));
+      const selected = active.choice?.kind === 'catalog' ? active.choice.value :
+        !active.choice ? active.auto?.id || 'mob-unknown' : null;
+      result.textContent = items.length ? items.length + ' 张立绘' : '没有找到立绘，试试其他名字。';
+      const frag = document.createDocumentFragment();
+      let focus;
+      for (const item of items) {
+        const button = el('button', '');
+        button.type = 'button';
+        button.dataset.pose = item.id;
+        button.setAttribute('aria-pressed', String(selected === item.id));
+        const preview = document.createElement('img');
+        preview.alt = '';
+        preview.loading = 'lazy';
+        preview.decoding = 'async';
+        preview.src = path(item, true);
+        button.append(preview, el('span', label(item)));
+        frag.append(button);
+        if (item.id === focusId) focus = button;
+      }
+      grid.replaceChildren(frag);
+      focus?.focus({preventScroll: true});
+    }
+
+    function change(value, focusId) {
+      const saved = save(active.key, value);
+      render();
+      const message = saved ? '立绘已更新。' : '立绘已更新；浏览器未能保存，刷新后可能恢复默认。';
+      note.textContent = feedback.textContent = message;
+      showOptions(focusId);
+    }
+
+    page.querySelector('[data-portrait-open]').addEventListener('click', () => {
+      search.value = '';
+      group.value = '';
+      note.textContent = '';
+      dialog.showModal();
+      showOptions();
+    });
+    dialog.querySelector('[data-portrait-close]').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => {
+      request++;
+      grid.replaceChildren();
+    });
+    dialog.querySelector('[data-portrait-reset]').addEventListener('click', () => {
+      request++;
+      change(null);
+    });
+    search.addEventListener('input', () => showOptions());
+    group.addEventListener('change', () => showOptions());
+    grid.addEventListener('click', event => {
+      const button = event.target.closest('button[data-pose]');
+      if (!button) return;
+      request++;
+      change({kind:'catalog', value:button.dataset.pose}, button.dataset.pose);
+    });
+    file.addEventListener('change', async () => {
+      const picture = file.files[0];
+      file.value = '';
+      const token = ++request;
+      if (!picture) return;
+      if (!/^image\/(?:png|jpeg|webp)$/.test(picture.type) || picture.size > 12 * 1024 * 1024) {
+        note.textContent = '请选择 12 MB 以内的 PNG、JPG 或 WebP 图片。';
+        return;
+      }
+      note.textContent = '正在读取本地图片…';
+      try {
+        const bitmap = await createImageBitmap(picture);
+        let value;
+        try {
+          const scale = Math.min(1, 720 / Math.max(bitmap.width, bitmap.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+          canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+          canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+          value = canvas.toDataURL('image/webp', 0.84);
+        } finally {
+          bitmap.close();
+        }
+        if (!uploadType.test(value) || value.length >= 950000) throw Error('Image did not encode');
+        if (token === request && dialog.open) change({kind:'upload', value});
+      } catch {
+        if (token === request && dialog.open) note.textContent = '读不了这张图片，请换一张试试。';
+      }
+    });
+  }
+
+  render();
+  window.addEventListener('pageshow', render);
+  window.addEventListener('uma-preview-state-change', render);
+  window.addEventListener('storage', event => {
+    if (event.key === null || event.key === prefix + active.key) {
+      memory.delete(active.key);
+      render();
+    }
+  });
+})();
+</script>
+<script src="uma-preset-output.js"></script>
+<script>(() => {
+  'use strict';
+  const uma = [['speed','速度'],['stamina','耐力'],['power','力量'],['guts','根性'],['wisdom','智力']];
+  const staff = [['insight','眼力'],['guidance','指导力'],['fitness','身体素质']];
+  const fieldRows = [
+    ['name','姓名','角色姓名'],['role','身份','角色身份'],['trainer','训练员','担当训练员','所属训练员'],['place','当前位置','当前地点','地点','位置'],['time','当前时间','时间'],
+    ['careerStage','育成年级','育成阶段','赛事年级','赛程阶段'],['action','当前行动','行动','当前行为'],['moodText','竞技干劲','心情','干劲'],['classroom','学年班级'],['dorm','所属宿舍','居住','宿舍','住所'],
+    ['record','当前战绩','战绩'],['money','资金资产','资金','金钱'],['outfit','当前服装','服装','当前穿着'],['goal','赛程目标','担当马娘备战赛程'],
+    ['tactics','战术熟练','跑法适性'],['bonds','羁绊关联','羁绊关系'],['inventory','随身携行','随身物品','携带物品'],
+    ['surface','场地适性'],['distance','距离适性'],['skills','掌握技能','掌握技艺','已学技能','技能'],
+    ['talent','掌握特殊能力','特殊能力'],['awakening','觉醒状态'],['assigned','担当马娘'],['assignedMood','担当马娘竞技干劲'],
+    ['assignedFans','当前担当粉丝数'],['fans','当前粉丝数','粉丝数','粉丝'],['energy','体能负荷','体力','当前体力','体力值'],['pose','立绘','立绘编号'],
+    ...uma,...staff
+  ];
+  const aliases = new Map(fieldRows.flatMap(([key,...names])=>[[key,key],...names.map(name=>[name,key])]));
+  const skillKeys = new Set([...uma,...staff].map(([key])=>key));
+  const canonicalRole = (v,kind) => {
+    const text=String(v || '');
+    if (/^(?:马娘|赛马娘)(?:$|[\s·：:(（/])/.test(text)) return '马娘';
+    if (/^训练员(?:$|[\s·：:(（/])/.test(text)) return '训练员';
+    if (/^观察者(?:$|[\s·：:(（/])/.test(text)) return '观察者';
+    if (kind==='uma' || /赛马娘|跑者/.test(text) && kind!=='staff') return '马娘';
+    if (/训练员|教练/.test(text)) return '训练员';
+    return kind==='staff' || text ? '观察者' : '';
+  };
+  const nonRunner = state => state.statusKind ? state.statusKind === 'staff' :
+    /训练员|观察者|教练|职员|工作人员|器材员|联络员|帮工/.test(state.role || '');
+  const stats = state => (nonRunner(state)?staff:uma).map(([key,label])=>({key,label,level:state[key],exp:state.statExp?.[key],cap:key==='fitness'?80:100}));
+  const scrub = value => String(value).trim().replace(/^【([\s\S]*)】$/,'$1').trim();
+  function read(input) {
+    const raw = String(input).replace(/<!--[\s\S]*?-->/g,'').trim();
+    if (!raw) throw Error('请先粘贴酒馆的角色回复。');
+    const packet=umaPresetOutput.split(raw);
+    const prose=packet.prose;
+    const patch={}, statExp={};
+    const pairs=umaPresetOutput.fields(packet.data);
+    if(pairs.length) {
+      for(const [label, val] of pairs){
+        const key=aliases.get(label) || aliases.get(label.replace(/^(?:基础|当前)/,'')), value=scrub(val).replace(/^\*\*|\*\*$/g,'').trim();
+        if(!key || !value || /^(?:—+|-+|待定|未提供|未知|未说明|未确认|待补充|N\/A)$/.test(value) || /\{\{|\}\}/.test(value)) continue;
+        if(skillKeys.has(key)){
+          const level=value.match(/^(?:(?:当前)?等级\s*[:：]?\s*|Lv\.?\s*|[A-GS][+-]?\s+)?(\d+)(?!\d)(?=\s|[,，(（/]|$)/i);
+          const cap=key==='fitness'?80:100;
+          if (!level || +level[1]>cap) continue;
+          patch[key]=+level[1];
+          const exp=value.match(/\bexp\s*[:：]\s*(\d+)\s*\/\s*100/i);
+          if(patch[key]===cap) statExp[key]=0;
+          else if(exp && +exp[1]<100) statExp[key]=+exp[1];
+          
+        } else if (['energy','fans','assignedFans'].includes(key)){
+          const digits=value.match(/^[\d,，]+/);
+          if(key==='energy'){
+            const condition=value.match(/充沛|适度|疲惫|透支/)?.[0];
+            if(condition)patch.energyCondition=condition;
+            else if(digits && +digits[0]<=100)patch.energyCondition='';
+          }
+          if(digits){
+            const n=Number(digits[0].replace(/[,，]/g,''));
+            if(Number.isSafeInteger(n) && (key!=='energy'||n<=100)) patch[key]=n;
+          }
+        } else patch[key]=value;
+      }
+
+      if(patch.record){
+        for(const [key,re] of [['races',/(\d+)\s*战/],['totalWins',/(\d+)\s*胜/],['wins',/(\d+)\s*[GＧ][1Ⅰ１]/i]]){
+          const m=patch.record.match(re); if(m) patch[key]=+m[1];
+        }
+      }
+      if(staff.some(([key])=>key in patch) || 'assigned' in patch) patch.statusKind='staff';
+      else if(uma.some(([key])=>key in patch)) patch.statusKind='uma';
+      if(Object.keys(statExp).length) patch.statExp=statExp;
+    }
+    const source=raw.replace(/<(story_driver|combat_driver|think|analysis|reasoning|memory_log|lore_search|parallel_line|parallel_line_drive|secure_log)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+    const card=window.umaReadRaceTurn?.(source)?.card || null;
+    if(!patch.careerStage)patch.careerStage=[patch.role,patch.time].join(' ').match(/新马级|经典级|古马级/)?.[0];
+    if(!patch.careerStage)delete patch.careerStage;
+    return {prose,patch,race:card,packet};
+  }
+  window.umaCardStatus = Object.freeze({nonRunner,stats,read,canonicalRole});
+})();
+</script>
+<script>(() => {
+  const p=window.umaPreview, $=id=>document.getElementById(id);
+  const people=window.umaCharacters;
+  if(new URLSearchParams(window.umaLocation.search).get('from')==='chat'){
+    const back=document.querySelector('.css-prof a.back');
+    back.href=p.href('chat.html'); back.textContent='‹ 返回对话';
+  }
+  const make=(tag,cls,value)=>Object.assign(document.createElement(tag),{className:cls,textContent:value??'—'});
+  function cell(parent,label,value,state){
+    const row=make('div','cell','');
+    const body=make('div','v',value||'—');
+    if(state&&value)body.replaceChildren(people.content(value,state,'profile'));
+    row.append(make('div','k',label),body);parent.append(row);
+  }
+  function renderOther(s) {
+    const root=document.querySelector('[data-full-profile]');
+    const params=new URLSearchParams(window.umaLocation.search);
+    const known=umaKnownPeople.list(s);
+    const key=params.get('known')||umaKnownPeople.norm(people.item?.name||params.get('npc'));
+    const row=known.get(key);
+    const item=row&&people.find(row.姓名);
+    const name=row?.姓名||'未收录的角色';
+    root.querySelector('.bar .t').textContent='角色档案';
+    root.querySelector('.portrait-tools').hidden=true;
+    $('pf-name').textContent=name;
+    $('pf-en').textContent=row?.身份||'';
+    $('pf-source').textContent=row?'资料来自本局剧情；未确认的资料暂不显示。':'此角色尚未出现在本局人物关系里。';
+    const img=$('pf-pose'), src=item?people.source(item):'';
+    const placeholder=$('pf-portrait-placeholder');
+    placeholder.firstElementChild.textContent=Array.from(name)[0];
+    function empty(show){
+      root.toggleAttribute('data-portrait-empty',show);
+      img.parentElement.classList.toggle('no-character-portrait',show);
+      placeholder.hidden=!show;
+    }
+    empty(!src);
+    img.alt=src?name+'的立绘':'';
+    if(src){
+      img.onload=()=>empty(false); img.onerror=()=>empty(true);
+      if(img.getAttribute('src')!==src)img.src=src;
+      else if(img.complete&&!img.naturalWidth)empty(true);
+    }else img.removeAttribute('src');
+    const runner=Boolean(row?.身份 && /马娘|ウマ娘/.test(row.身份) && !/训练员|教练|教师/.test(row.身份));
+    const fields=[
+      ['pf-info',['身份','学年班级','宿舍','队伍','训练员','担当马娘','职位','近况']],
+      ['pf-five',runner?['五维','体力','竞技干劲']:[]],
+      ['pf-apt',runner?['场地适性','距离适性','跑法适性']:[]],
+      ['pf-record',runner?['战绩','粉丝']:[]],
+      ['pf-bonds',['关系']],['pf-skills',runner?['技能']:[]],
+    ];
+    for(const [id,keys] of fields){
+      const node=$(id);node.replaceChildren();
+      for(const field of keys)if(row?.[field])cell(node,field,row[field],s);
+      node.closest('.sec').hidden=!node.children.length;
+    }
+    document.title=name+' · 角色档案';
+  }
+  function render(){
+    const s=p.get();
+    if(!s.started){if(!window.umaLive?.embedded)window.umaLocation.replace(p.href('index.html'));return;}
+    const back=document.querySelector('[data-full-profile] .back');
+    back.href=p.href('hud.html'+(people.selected?'#relationships':''));
+    back.textContent='‹ 返回主页';
+    if(people.selected){renderOther(s);return;}
+    $('pf-name').textContent=umaKnownPeople.displayName(s.name);
+    $('pf-source').textContent=s.cardMode?'资料来自当前对话。角色还没提到的信息以「—」表示。':'本地示例资料。';
+    $('pf-en').textContent=[s.role,s.openingLabel].filter(Boolean).join(' · ');
+    const info=$('pf-info'), five=$('pf-five'), record=$('pf-record');
+    for(const node of [info,five,record]) node.replaceChildren();
+    const staff=umaCardStatus.nonRunner(s), aptitude=$('pf-apt');
+    for(const [label,value] of [
+      ['时间线',s.timeline],['位置',s.place],['日期',s.time],['体能负荷',s.energy==null?s.energyCondition:s.energy+'%'+(s.energyCondition?' · '+s.energyCondition:'')],['最近确认的行动',s.action],
+      ...(staff?[['担当马娘',s.assigned],['担当干劲',s.assignedMood],['居住',s.dorm]]:[['学年班级',s.classroom],['宿舍',s.dorm],['训练员',s.trainer]]),
+      ['赛程目标',s.goal],['当前服装',s.outfit],['随身携行',s.inventory]
+    ]) cell(info,label,value,s);
+    five.style.gridTemplateColumns='repeat('+(staff?3:5)+',minmax(0,1fr))';
+    for(const [i,{label,level,exp,cap}] of umaCardStatus.stats(s).entries()){
+      const item=make('div','it',''), value=make('div','v',level);
+      value.style.color=['#226789','#a02841','#9b5815','#a53870','#216b4b'][i];
+      if(level===cap || exp!=null) value.append(make('small','',level===cap?' 已满级':' '+exp+'/100 EXP'));
+      item.append(make('div','n',label),value);five.append(item);
+    }
+    aptitude.closest('.sec').hidden=staff;
+    aptitude.replaceChildren();
+    for(const [label,value] of [['场地',s.surface],['距离',s.distance],['战术',s.tactics]]) if(value) cell(aptitude,label,value);
+    if(!aptitude.children.length) aptitude.textContent='本局暂未提供适性。';
+    if(staff) cell(record,'担当粉丝',s.assignedFans==null?'—':p.format(s.assignedFans));
+    else cell(record,'粉丝',s.fans==null?'—':p.format(s.fans));
+    cell(record,'资金',s.money);cell(record,'心情',s.moodText);
+    cell(record,'当前战绩',s.record);
+    $('pf-bonds').replaceChildren(document.createTextNode('在主页的「人物关系」查看已认识的角色。'));
+    $('pf-skills').textContent=[['技能',s.skills],['特殊能力',s.talent],['觉醒状态',s.awakening]].filter(([,v])=>v).map(([k,v])=>k+'：'+v).join('\n')||'暂无技能记录。';
+    const log=s.raceLog.map(r=>{
+      const item=make('div','cell',r.title+' · 第 '+r.place+' 名'+(r.time?' · '+r.time:''));
+      if(r.story)item.append(make('div','k',r.story));
+      return item;
+    });
+    record.append(...(log.length?log:[make('p','profile-empty','本局还没有出赛记录。')]));
+  }
+  addEventListener('uma-preview-state-change',render);
+  addEventListener('pageshow',render);
+  render();
+})();
+</script>
+<script>(() => {
+  const p=window.umaPreview;
+  const mount=document.querySelector('[data-tavern-nav]');
+  if(!mount || !p)return;
+  const pages=[['hud.html','主页'],['chat.html','剧情对话'],['map.html','校园地图'],['races.html','赛事日程'],['profile.html','个人档案']];
+  const current=window.umaLocation.pathname.split('/').pop();
+  function render(){
+    const s=p.get();
+    mount.hidden=!s.started;
+    if(!s.started)return;
+    const title=document.createElement('strong');
+    title.textContent='特雷森学园 · '+(s.name||'本段剧情');
+    mount.replaceChildren(title,...pages.map(([page,label])=>{
+      const a=document.createElement('a');
+      a.href=p.href(page);a.textContent=label;
+      if(page===current)a.setAttribute('aria-current','page');
+      return a;
+    }));
+  }
+  render();
+  addEventListener('pageshow',render);
+  addEventListener('uma-preview-state-change',render);
+})();
+</script><script>(() => {
+// A display rule only. Capture 1 is the final quote; captures 2–5 are the visible fields.
+function racePattern() {
+  const c=String.raw`[\p{L}\p{M}\p{N} \t，。、；：！？“”‘’（）《》·—…／ /%％+＋,.!?:;()－-]`;
+  const name=c+'{1,45}', line=c+'{1,110}', nl='\\r?\\n';
+  const rank='第[1-9][0-9]?名';
+  const final='(?:最终名次[是为：: ]{0,3}'+rank+'|(?:最终|正式)(?:获得|获|排名|位列|成绩[是为：: ]{0,3})'+rank+'|以'+rank+'(?:冲过终点|冲线|完赛|完成比赛|结束比赛)|'+rank+'(?:完赛|冲线))';
+  const speculative='(?:如果|假如|要是|能否|能不能|可能|也许|有望|预测|预计|希望|目标是|争取|还没|尚未|没能|未能|并非|不是|能以|将以|想以|若以|才能|就能|[？?])';
+  const proof='(?=\\[赛事卡\\|赛果\\]'+nl+'赛事：'+name+nl+'信息：(?!'+c+'{0,109}'+speculative+')(?='+c+'{0,109}'+final+')('+line+')'+nl+')'+
+    '(?<=(?:^|[。！!?？\\n])(?:[ \\t]*)(?:\\1)(?:(?<=[。！.!])|(?=[。！.!\\r\\n \\t]|$))(?:(?!<\\/?status\\b|\\[\\/?赛事卡)[\\s\\S]){0,8000})';
+  const guard='(?:(?=\\[赛事卡\\|(?:赛前|赛中)\\])|'+proof+')';
+  return '^'+guard+'\\[赛事卡\\|(赛前|赛中|赛果)\\]'+nl+'赛事：('+name+')'+nl+'信息：('+line+')'+nl+'备注：('+line+')'+nl+'\\[/赛事卡\\][ \\t]*(?=\\r?$)';
+}
+
+function unverifiedPattern(){
+  // Order independent: never clean a marker that already has a valid same-turn outcome.
+  return '^(?!'+racePattern().slice(1)+')\\[赛事卡\\|赛果\\][ \\t]*\\r?\\n(?:[^\\r\\n<]{0,240}\\r?\\n){0,6}\\[/赛事卡\\][ \\t]*(?=\\r?$)';
+}
+
+function readTurn(raw) {
+  // The preview never guesses a result from arbitrary prose, and does not swallow unrecognised fields.
+  const text=String(raw).trim();
+  const plain=s=>s.replace(/<status\b[^>]*>[\s\S]*?<\/status\s*>/gi,'').trim();
+  const re=new RegExp(racePattern(),'mu');
+  const m=re.exec(text);
+  if(!m)return {body:plain(text.replace(new RegExp(unverifiedPattern(),'gmu'),'')),card:null};
+  return {body:plain(text.slice(0,m.index)+text.slice(m.index+m[0].length)),
+    card:{stage:m[2],name:m[3].trim(),info:m[4].trim(),note:m[5].trim()}};
+}
+
+window.umaReadRaceTurn = readTurn;
+})();
+</script>
+<script>(() => {
+  'use strict';
+  const fields = ('name role place time action moodText energy speed stamina power guts wisdom insight guidance fitness '
+    +'trainer skills bonds record pose classroom dorm money outfit goal tactics inventory surface distance talent awakening '
+    +'assigned assignedMood assignedFans fans wins races totalWins statusKind careerStage energyCondition').split(' ');
+  const openingCommands = ['随机开始','训练员开场','赛马娘开场','开始故事','开始故事',''];
+  const resultPattern = /(?:以\s*第\s*([0-9一二三四五六七八九十两]{1,3})\s*(?:名|着)\s*(?:正式)?(?:冲(?:过终点|线)|完赛|完成比赛)|(?:最终|正式)(?:名次|排名|成绩|获得|获|位列)[是为：:\s]*第\s*([0-9一二三四五六七八九十两]{1,3})\s*(?:名|着)|第\s*([0-9一二三四五六七八九十两]{1,3})\s*(?:名|着)\s*(?:冲过终点|冲线|完赛))/;
+  const uncertain = /(?:如果|假如|要是|能否|能不能|可能|也许|预计|预测|有望|希望|目标|争取|尚未|未能|还没|暂列|暂时|一度|曾经|上次|去年|往届|回忆|回顾|不是|并非|将以|想以|[？?])/;
+  function number(s) {
+    if (/^\d+$/.test(s)) return Number(s);
+    const digits = '零一二三四五六七八九';
+    const value = t => t === '两' ? 2 : digits.indexOf(t);
+    return s.includes('十') ? ((value(s.split('十')[0])>0?value(s.split('十')[0]):1)*10 + Math.max(0,value(s.split('十')[1]||'零'))) : value(s);
+  }
+  function outcome(text, state) {
+    const match = resultPattern.exec(text);
+    if (!match || uncertain.test(text)) return null;
+    const staff = window.umaCardStatus.nonRunner(state);
+    const name = (staff ? state.assigned : state.name)?.split(/[／/（(]/)[0].trim();
+    const before = text.slice(0,match.index);
+    const namesSubject = name && name !== '无' && before.includes(name) &&
+      /^[\s」”』]*(?:最终|正式|本场|在最后直道|在终点|随后|成功|也)?\s*$/.test(before.slice(before.lastIndexOf(name)+name.length));
+    const playerSubject = !staff && /(?:^|[：:，,、\s])你(?:最终|正式|本场|随后|成功|也)?\s*$/.test(before);
+    const place = number(match[1] || match[2] || match[3]);
+    return (namesSubject || playerSubject) && place > 0 && place <= 30 ? place : null;
+  }
+  function read(raw, state) {
+    const parsed=window.umaCardStatus.read(raw);
+    const modules=[], choices=[], location={};
+    const truth = { ...state, ...parsed.patch };
+    let race = parsed.race;
+    // When the optional marker is absent, use only a self-contained, named finish sentence.
+    if (!race) {
+      for (const sentence of parsed.prose.match(/[^。！？!?\n]+[。！？!?]?/g) || []) {
+        const title = sentence.match(/[「《]([^」》\n]{2,45})[」》]/)?.[1];
+        if (title && outcome(sentence.trim(),truth)) {
+          race = {stage:'赛果',name:title,info:sentence.trim(),note:''};
+          break;
+        }
+      }
+    }
+    let finish = null;
+    if (race?.stage === '赛果') {
+      const place = outcome(race.info,truth);
+      if (!place) race = null;
+      else finish = {title:race.name, place, story:race.info, grade:'剧情赛果'};
+    }
+    const who=umaCardStatus.nonRunner(truth)?truth.assigned:truth.name;
+    const confirmed=umaPresetOutput.finish(parsed.packet,state,parsed.patch,who);
+    if(confirmed)finish=confirmed;
+    else if(finish)finish=umaPresetOutput.details(parsed.packet,state,parsed.patch,finish);
+    if(finish)race={stage:'赛果',name:finish.title,info:finish.story,note:''};
+    return {...parsed,race,finish,modules,choices,location};
+  }
+  function begin(s) {
+    // Preserve the selected player and opening as context. Scenario state comes from replies.
+    const legacy = s.chatTurns.some(t => t.origin === 'card' && !t.replies?.length);
+    const base = legacy ? Object.fromEntries([...fields,'statExp'].map(k=>[k,s[k]])) : {name:s.name,role:s.role};
+    return {...s, cardMode:true, cardBase:base, chatTurns:s.chatTurns.filter(t=>t.origin==='card' || t.origin==='pending')};
+  }
+  function replay(s, turns) {
+    let next = {...s, ...Object.fromEntries(fields.map(k=>[k,null])), statExp:{}, ...s.cardBase, raceLog:[], chatTurns:[], finish:null};
+    if(s.liveMode){next.name=s.cardBase.name || '';next.role=s.cardBase.role || '';}
+    for (const t of turns) {
+      if (!t.replies?.length) { next.chatTurns.push(t); continue; }
+      const raw=t.replies[t.active] || t.replies[0];
+      let parsed;
+      try { parsed=read(raw,next); } catch (error) {
+        if(!s.liveMode)throw error;
+        parsed={prose:umaPresetOutput.split(raw).prose,
+                patch:{},race:null,finish:null,modules:[],choices:[],location:{}};
+      }
+      if(s.liveMode){
+        if(next.name) delete parsed.patch.name;
+        if(next.role) delete parsed.patch.role;
+        else {
+          const role=umaCardStatus.canonicalRole(parsed.patch.role,parsed.patch.statusKind);
+          if(role) parsed.patch.role=role; else delete parsed.patch.role;
+        }
+        const staff=(next.role || parsed.patch.role) !== '马娘';
+        const allowed=staff?['insight','guidance','fitness']:['speed','stamina','power','guts','wisdom'];
+        const disallowed=staff?['speed','stamina','power','guts','wisdom']:['insight','guidance','fitness','assigned','assignedFans','assignedMood'];
+        delete parsed.patch.statusKind;
+        for(const key of disallowed) {
+          delete parsed.patch[key];
+          if(parsed.patch.statExp)delete parsed.patch.statExp[key];
+        }
+        if(!next.chatTurns.some(turn=>turn.replies?.length)){
+          for(const key of ['energy',...allowed]) if(s.cardBase?.[key]!=null){
+            parsed.patch[key]=s.cardBase[key];
+            if(parsed.patch.statExp && key!=='energy')parsed.patch.statExp[key]=0;
+          }
+        }
+      }
+      if (parsed.patch.statusKind && next.statusKind && parsed.patch.statusKind !== next.statusKind) {
+        for (const key of fields) if (!['name','role','place','time','energy','money','inventory','outfit','bonds'].includes(key)) next[key]=null;
+        next.statExp={};
+      }
+      Object.assign(next,parsed.patch,{statExp:{...next.statExp,...parsed.patch.statExp}});
+      if (parsed.finish && !next.raceLog.some(r=>r.title===parsed.finish.title && r.place===parsed.finish.place && (r.date||'')===(parsed.finish.date||'') && r.story===parsed.finish.story)) next.raceLog.unshift(parsed.finish);
+      next.chatTurns.push({...t,reply:parsed.prose,origin:'card',race:parsed.race,modules:parsed.modules,choices:parsed.choices,location:parsed.location});
+    }
+    next.note = next.chatTurns.filter(t=>t.origin==='card').at(-1)?.reply || '';
+    return next;
+  }
+  window.umaTranscript = Object.freeze({read,begin,replay,openingCommands});
+})();
+</script>
+
+<script>
+(()=>{const host=parent;if(host===window||typeof host.umaRequestFullscreen!=='function')return;
+const tavern=host.parent,tools=document.createElement('div'),button=document.createElement('button');
+tools.className='uma-window-tools';button.id='uma-fs-toggle';button.type='button';tools.append(button);document.body.prepend(tools);
+function active(){try{return tavern.document.fullscreenElement===host.frameElement}catch{return false}}
+function sync(){const on=active();document.body.classList.toggle('uma-app-fullscreen',on);button.textContent=on?'退出全屏':'全屏显示';button.setAttribute('aria-pressed',String(on))}
+button.onclick=()=>{try{const result=active()?host.umaExitFullscreen?.():host.umaRequestFullscreen?.();result?.catch?.(()=>{})}catch{}};
+host.parent.document.addEventListener('fullscreenchange',sync);addEventListener('pageshow',sync);sync()})();
+</script>
+<link rel="stylesheet" href="uma-typography.css"><link rel="stylesheet" href="uma-layout.css"><script src="uma-music-data.js"></script><script src="uma-music.js"></script></body></html>

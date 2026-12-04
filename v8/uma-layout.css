@@ -1,0 +1,62 @@
+/* All pages share the same outer rails and spacing, including in full screen. */
+:root {
+  --uma-shell-width: 900px;
+  --uma-gutter: clamp(8px, 2vw, 24px);
+  --uma-inset: clamp(12px, 2.4vw, 22px);
+  --uma-gap: clamp(10px, 1.4vw, 16px);
+  --uma-radius: clamp(14px, 1.8vw, 22px);
+}
+html:has(> body.uma-layout) { scrollbar-gutter: stable both-edges; }
+.uma-layout, body.uma-layout.uma-app-fullscreen {
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
+  min-height: 100dvh;
+  margin: 0;
+  padding: var(--uma-gap) var(--uma-gutter);
+}
+.uma-layout > :is(.tavern-top, .preview-chat, .umaL, .umaR, .map-preview, .board,
+  [data-full-profile], .conversation, .chat-preview-label, .app, .uma-page-menu, .uma-window-tools) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--uma-shell-width);
+  margin: 0 auto;
+  border-radius: var(--uma-radius);
+}
+.uma-layout > :is(.tavern-top, .preview-chat, .chat-preview-label, .uma-window-tools):not([hidden]) {
+  margin-bottom: var(--uma-gap);
+}
+.uma-layout > .tavern-top:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 5px 10px;
+  padding: 9px var(--uma-inset);
+}
+.uma-layout > .tavern-top[hidden] { display: none; }
+.tavern-top strong { min-width: 0; overflow-wrap: anywhere; }
+.tavern-top a, .conversation nav a { white-space: nowrap; }
+.uma-layout > .preview-chat { padding: 12px var(--uma-inset); }
+.preview-chat p:last-child { margin-bottom: 0; }
+.uma-layout .umaL .brand { padding-inline: var(--uma-inset); }
+.uma-layout > .chat-preview-label { padding: 8px var(--uma-inset); }
+.uma-layout .map-preview :is(.map-header, .place-detail),
+.uma-layout .board > :is(header, main),
+.uma-layout [data-full-profile] :is(.bar, .sec, .profile-source),
+.uma-layout .conversation :is(.player-card, nav, .chat-meta, #messages, #compose),
+.uma-layout .app > :is(.hero, .sec) {
+  padding-inline: var(--uma-inset);
+}
+.uma-layout .conversation #messages { scrollbar-width: thin; }
+.uma-layout > .conversation { height: calc(100dvh - 2 * var(--uma-gap)); }
+.uma-layout:has(> .uma-window-tools) > .conversation {
+  height: calc(100dvh - 3 * var(--uma-gap) - 36px);
+}
+.uma-layout > .uma-window-tools {
+  display: flex;
+  justify-content: flex-end;
+  height: 36px;
+}
+.uma-layout #uma-fs-toggle {
+  position: static;
+  align-self: stretch;
+}

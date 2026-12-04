@@ -1,0 +1,1101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><script>(() => {
+  const api=parent.umaSingle;
+  const virtual={
+    get href(){return api.url;},
+    get origin(){return new URL(api.url).origin;},
+    get protocol(){return new URL(api.url).protocol;},
+    get host(){return new URL(api.url).host;},
+    get pathname(){return new URL(api.url).pathname;},
+    get search(){return new URL(api.url).search;},
+    get hash(){return new URL(api.url).hash;},
+    assign:path=>api.navigate(path),replace:path=>api.navigate(path),
+  };
+  window.umaLocation=virtual;
+  window.umaAsset=api.asset;
+  window.umaHistory={
+    get state(){return history.state;},
+    replaceState(state,title,url){history.replaceState(state,title);if(url)api.setUrl(url);},
+    pushState(state,title,url){history.replaceState(state,title);if(url)api.navigate(url);},
+  };
+  document.addEventListener('click',e=>{
+    const link=e.target.closest?.('a[href]');
+    if(!link||e.defaultPrevented||link.hasAttribute('download'))return;
+    const href=link.getAttribute('href');
+    if(!/^(?:#|[a-z][a-z.-]*\.html(?:[?#]|$))/i.test(href))return;
+    e.preventDefault();api.navigate(href);
+  });
+  function hydrate(root){
+    if(root.nodeType!==1)return;
+    const fix=x=>{
+      const path=x.getAttribute('src'), url=api.asset(path);
+      if(url!==path)x.setAttribute('src',url);
+    };
+    if(root.matches('[src^="assets/"]'))fix(root);
+    root.querySelectorAll('[src^="assets/"]').forEach(fix);
+  }
+  new MutationObserver(rows=>{
+    for(const row of rows){
+      if(row.type==='attributes')hydrate(row.target);
+      else row.addedNodes.forEach(hydrate);
+    }
+  }).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>赛马娘 · 开局</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#171521;padding:12px;font:14px/1.6 system-ui,"Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+  .app{max-width:448px;margin:0 auto;border-radius:18px;overflow:hidden;background:#fff;
+    box-shadow:0 18px 40px rgba(0,0,0,.45)}
+  .hero{padding:20px 18px 16px;text-align:center;
+    background:linear-gradient(160deg,#fff5fa 0%,#f3e8ff 55%,#e8f0ff 100%);border-bottom:1px solid #f0e4f5}
+  .ch{font-size:10px;letter-spacing:4px;color:#9a7fb0;font-weight:800}
+  .hero h1{margin:7px 0 5px;font-size:24px;letter-spacing:2px;color:#3b2a4a;font-weight:900}
+  .hero p{margin:0;font-size:12px;color:#7a6a88;line-height:1.7}
+  .sec{padding:12px 16px}
+  .lbl{font-size:11px;font-weight:900;color:#8a76a0;letter-spacing:2px;margin:4px 0 8px;display:flex;align-items:center;gap:8px}
+  .lbl::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#eadff3,transparent)}
+  details{border:1px solid #eee2f3;border-radius:12px;padding:9px 12px;background:#fcf8fe;margin-bottom:12px}
+  details summary{cursor:pointer;font-size:12px;font-weight:800;color:#6d5a85;list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  details summary::before{content:"▶ ";font-size:9px}
+  details[open] summary::before{content:"▼ ";}
+  details .note{margin-top:9px;font-size:11px;line-height:1.8;color:#6b5a7a}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .opt{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;border:1.5px solid #ece0f2;
+    border-radius:11px;background:#fff;cursor:pointer;transition:.12s}
+  .opt:hover{border-color:#d9b8e2;background:#fff8fd}
+  .opt input{display:none}
+  .opt .dot{width:14px;height:14px;border-radius:50%;border:2px solid #cdb6d8;flex:none;position:relative}
+  .opt input:checked ~ .dot{border-color:#f0559a;background:#f0559a}
+  .opt input:checked ~ .dot::after{content:"";position:absolute;inset:2.5px;border-radius:50%;background:#fff}
+  .opt:has(input:checked){border-color:#f0559a;background:#fff5fa}
+  .opt .txt b{display:block;font-size:11.5px;color:#3f3050;line-height:1.35}
+  .opt .txt i{display:block;font-size:10px;color:#a08db2;font-style:normal}
+  .opt.tl .txt b{font-size:11px}
+  .go{display:block;width:calc(100% - 32px);margin:6px 16px 8px;padding:13px;border-radius:13px;border:0;cursor:pointer;
+    background:linear-gradient(180deg,#ff9cc2,#f0559a);color:#fff;font:900 15px/1 inherit;letter-spacing:2px;
+    box-shadow:0 4px 0 #c23a74,0 10px 22px rgba(240,85,154,.3)}
+  .go:active{transform:translateY(2px);box-shadow:0 2px 0 #c23a74}
+  .tip{text-align:center;font-size:9.5px;color:#b3a3c2;margin:0 0 14px}
+
+  .opt input{display:block;position:absolute;opacity:0;width:1px;height:1px}
+  .opt:focus-within{outline:2px solid #884671;outline-offset:1px}
+  @media(max-width:350px){.grid2{grid-template-columns:1fr}}
+  .chat-preview-label{max-width:448px;margin:6px auto 10px;color:#dacbe4;font-size:12px}
+  [data-resume]{display:block;margin:10px auto 16px;text-align:center;color:#6b477b}
+  [hidden]{display:none!important}
+</style>
+<style>:root{--tavern-bg:#14121c;--tavern-text:#f8edf7;--tavern-muted:#cdbbd3;--tavern-line:#53405b;--tavern-panel:#241e2e;--tavern-accent:#f7acd8;--tavern-focus:#ffd5ee}
+html{background:var(--tavern-bg)}
+body{background:radial-gradient(ellipse at 50% 0,#312238 0,transparent 65%) var(--tavern-bg)!important}
+:is(a,button,select,textarea,input):focus-visible{outline:2px solid #bb568c;outline-offset:3px}
+.tavern-top{max-width:900px;margin:6px auto 12px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:10px 14px;border:1px solid var(--tavern-line);border-radius:12px;background:var(--tavern-panel);color:var(--tavern-text);font:500 14px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+.tavern-top a{color:var(--tavern-accent);text-underline-offset:3px}.tavern-top strong{margin-right:auto}.tavern-top a[aria-current]{color:var(--tavern-text);font-weight:750}
+.entry-mode{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin:12px 0;color:#522c4a;font-size:14px}
+.entry-mode label{display:flex;gap:6px;align-items:center;cursor:pointer}.entry-mode input{appearance:auto;position:static;width:auto;height:auto;opacity:1;accent-color:#97416e}
+.conversation{box-shadow:0 12px 45px #100c1855;border-color:var(--tavern-line)}
+.conversation .player-card{background:linear-gradient(110deg,#3b2b44,#2e3046)}
+.conversation nav{justify-content:flex-start;flex-wrap:wrap;color:var(--tavern-muted);gap:8px 18px}.conversation nav span{margin-right:auto;color:var(--tavern-text)}
+.conversation .bubble{padding:10px 11px}.conversation .bubble p+p{margin-top:.65em}
+.conversation .message-avatar{overflow:hidden}.conversation .message-avatar img{width:100%;height:100%;object-fit:cover;object-position:center top}
+.conversation .draft-actions>summary{cursor:pointer;color:var(--tavern-accent);font-size:13px;margin:3px 0}.conversation .draft-actions[open]>*+*{margin-top:5px}
+.conversation .note-strip{display:flex;gap:8px;align-items:center}
+.conversation .new-draft{font-size:12px}
+.conversation button:disabled{opacity:.62;cursor:default}
+.chat-tools{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.chat-tools .draft-actions{flex:1}
+.conversation .reply-import[open]{max-height:34dvh}
+.profile-source{margin:0 auto 10px;color:#664669;font:13px/1.45 system-ui,sans-serif}
+.race .action:focus-visible{outline-offset:3px}
+@media(max-width:560px){.tavern-top{gap:6px 12px;padding:8px 10px;font-size:13px}.tavern-top strong{flex-basis:100%}.conversation nav{gap:4px 11px;padding:6px 10px}.conversation .bubble{padding:8px 5px}}
+.tavern-top{box-sizing:border-box}
+.map-source{font:13px/1.5 system-ui,sans-serif}
+.map-preview .map-source{margin:6px 0}
+.tavern-summary-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.character-link{color:#773456;text-underline-offset:3px}
+.conversation .character-link{color:#f7acd8}
+.character-directory{color:#4a3250;font-size:13px}
+.character-directory summary{font-weight:750;cursor:pointer}
+.character-directory label,.character-directory output{display:block;margin:7px 0 3px}
+.character-directory input{box-sizing:border-box;width:100%;padding:7px;border:1px solid #ad8aad;border-radius:8px;font:inherit}
+.character-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px;max-height:225px;overflow:auto}
+.character-list a{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 5px;border-radius:7px;background:#f5eafa;overflow-wrap:anywhere}
+.character-thumb{position:relative;flex:0 0 28px;height:28px;display:grid;place-items:center;overflow:hidden;border-radius:7px;background:#e9d8f2;text-decoration:none}
+.character-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.css-prof .stage.no-character-portrait{display:flex;align-items:center;gap:12px;height:auto;min-height:84px;padding:12px 14px}
+.css-prof .stage.no-character-portrait #pf-pose{display:none}
+.css-prof .stage.no-character-portrait .plate{position:static;margin-right:auto;order:-1;overflow-wrap:anywhere}
+.profile-portrait-placeholder{flex:none;display:flex;align-items:center;gap:7px;color:#664669;font-size:12px;font-weight:700}
+.profile-portrait-initial{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#e6d6f1;color:#513e65;font-size:16px}
+#pf-bonds{display:block;white-space:pre-wrap}
+
+/* Shared visual language: indigo navigation, pink actions, warm paper for reference pages. */
+body{background:radial-gradient(ellipse at 18% 0,#392744 0,transparent 58%),radial-gradient(ellipse at 88% 18%,#252849 0,transparent 48%),var(--tavern-bg)!important}
+.tavern-top{padding:9px 13px;border-color:#5b4666;background:linear-gradient(125deg,#30253c,#211d30);box-shadow:0 10px 24px #100c184d}
+.tavern-top a,.conversation nav a{padding:3px 8px;border-radius:6px;text-decoration:none}
+.tavern-top a:hover,.conversation nav a:hover,.tavern-top a[aria-current]{background:#bb82b52a}
+.conversation{background:#211c2c;border-radius:20px;box-shadow:0 18px 65px #0e0b15a0}
+.conversation .player-card{padding:14px 16px;background:linear-gradient(116deg,#44304c,#34324e 75%,#2d3450);border-bottom:1px solid #55425d}
+.player-card .in{border:1px solid #ffdcf1;box-shadow:0 0 0 3px #f4a8cc24}
+.player-info h1{font-size:20px;margin-block:3px}
+.player-info #energy-meter{display:block;width:min(100%,112px);height:5px;margin:5px 0 0;border:0;border-radius:6px;overflow:hidden;background:#211b2e}
+#energy-meter::-webkit-progress-bar{background:#211b2e}
+#energy-meter::-webkit-progress-value{background:linear-gradient(90deg,#d478af,#a1e2ca)}
+#energy-meter::-moz-progress-bar{background:#b6dfcf}
+.conversation .profile-link{padding:5px 8px;border:1px solid #be89b378;border-radius:8px;text-decoration:none;text-align:center}
+.conversation .player-stats{gap:6px}
+.conversation .player-stats div{padding:5px 2px;background:#1f192cbb;border-radius:8px}
+.conversation nav{background:#262033;padding-block:6px}
+.conversation .chat-meta{padding-top:8px}
+.conversation #messages{padding:12px clamp(8px,2.7vw,22px) 15px;scrollbar-color:#775985 transparent}
+.conversation .bubble{margin:0 0 9px;border:1px solid #493a53;border-radius:12px;background:#292336;line-height:1.55}
+.conversation .bubble.player{background:#392942;border-color:#694c6d}
+.conversation .message-avatar{border:1px solid #8e6c997c;background:#49385c}
+.conversation b{letter-spacing:.03em}
+.conversation #compose{background:linear-gradient(120deg,#30243a,#282237);border-color:#5c4763}
+.conversation textarea{background:#201a2a;border-color:#745781}
+.conversation button[type=submit]{background:linear-gradient(135deg,#ffc6e7,#eca4ce);border-radius:9px}
+.scene-chips{display:flex;flex-wrap:wrap;gap:4px 7px;margin:4px 0 8px}
+.scene-chips span{font-size:11px;color:#dbe5ff;background:#303450;border:1px solid #676786;border-radius:20px;padding:2px 8px;overflow-wrap:anywhere}
+.translation-fold{display:inline-block;margin:4px 0 1px;color:#ddd1f5;font-size:.82em}
+.translation-fold summary{cursor:pointer;color:#d6c3ef}
+.translation-fold p{border-left:2px solid #a48ac3;padding-left:9px}
+.tone-louder{font-size:1.16em;font-weight:780}.tone-softer{font-size:.87em;color:#e3cce4}.tone-strike{text-decoration-color:#f0a3ce}.tone-mark{color:#f5c2e6}
+.story-break{border:0;border-top:1px dashed #84678e;margin:12px 0}
+.css-prof,.board,.map-preview .screen,.umaL,.umaR,.up{box-shadow:0 16px 42px #120e1c66}
+.css-prof .bar,.board header{background:linear-gradient(125deg,#fae5f1,#e8e4fa 65%,#e0eafa)}
+.css-prof .sec h3{font-size:12px;color:#9b376c}.css-prof .cell .k{font-size:10px;color:#715a81}
+.css-prof .cell .v{overflow-wrap:anywhere}.css-prof .rows{font-size:12px}
+.css-prof .profile-source{padding-inline:14px}
+.character-list a:hover{background:#edd9f5}.character-list a{min-height:36px}
+.race{border-color:#e4d7ed}.race .action{background:#763b76}.race .action:hover{background:#58285c}
+@media(max-width:670px){.conversation .player-card{padding:9px 10px}.conversation .player-card .in{width:42px;height:42px}.player-info h1{font-size:17px}.conversation .player-stats{gap:4px}}
+@media(max-width:430px){.conversation{border-radius:13px}.conversation nav a{padding:3px 4px}.conversation .player-stats dt{font-size:10px}}
+
+/* Character dossiers and conversation share the same plum and rose palette. */
+[data-full-profile].css-prof{--paper:#fbf8fc;--profile-line:#e9dfed;--profile-ink:#32243f;--profile-muted:#6d5777;max-width:660px;margin:12px auto 28px;background:var(--paper);color:var(--profile-ink);border:1px solid #ebdbf0;border-radius:22px;box-shadow:0 20px 60px #100a1bb0}
+.css-prof[data-full-profile] .bar{padding:16px clamp(14px,4vw,25px);background:linear-gradient(112deg,#fff1f7,#f1eafb 66%,#e9edf9)}
+.profile-heading{display:grid;gap:3px}
+.profile-kicker{color:#76577e;font-size:11px;font-weight:650;letter-spacing:.11em}
+.css-prof[data-full-profile] .bar .t{font-size:21px;letter-spacing:.04em}
+.css-prof[data-full-profile] .bar .back{padding:7px 12px;font:650 13px/1.35 system-ui,sans-serif;color:#654678;border:1px solid #dfd0e9;border-radius:9px;white-space:nowrap}
+.css-prof[data-full-profile] .stage:not(.no-character-portrait){isolation:isolate;background:radial-gradient(ellipse at 50% 40%,#fff5fb 4%,#f2e7fa 52%,#e8ebfa 100%)}
+.css-prof[data-full-profile] .stage:not(.no-character-portrait)::before{content:"";position:absolute;inset:12% 0 0;z-index:-1;background:repeating-radial-gradient(circle at 50% 63%,transparent 0 52px,#fff8 53px 54px,transparent 55px 79px);mask-image:linear-gradient(transparent,#000 70%);pointer-events:none}
+.css-prof[data-full-profile] .plate{left:clamp(12px,4vw,24px);bottom:14px;padding:8px 14px;background:linear-gradient(125deg,#973d76,#754181);border:1px solid #ffffff70;box-shadow:0 4px 16px #59265246}
+.css-prof[data-full-profile] .plate .nm{font-size:21px;line-height:1.2}
+.css-prof[data-full-profile] .plate .en{margin-top:4px;font-size:11px;line-height:1.3}
+.css-prof[data-full-profile] .stage.no-character-portrait{background:linear-gradient(110deg,#f5e8f4,#edf0f9);padding-inline:clamp(12px,4vw,24px)}
+.css-prof[data-full-profile] .sec{padding:15px clamp(14px,4vw,25px);border-top:1px solid var(--profile-line)}
+.css-prof[data-full-profile] .sec h3{display:flex;align-items:center;gap:8px;margin-bottom:10px;color:#79456e;font-size:14px;letter-spacing:.06em}
+.css-prof[data-full-profile] .sec h3::before{content:"";width:4px;height:13px;border-radius:3px;background:#b36494}
+.css-prof[data-full-profile] :is(.grid2,.five){gap:8px}
+.css-prof[data-full-profile] .cell,.css-prof[data-full-profile] .five .it{padding:8px 10px;border-color:var(--profile-line);background:#fff}
+.css-prof[data-full-profile] .cell .k,.css-prof[data-full-profile] .five .n{color:var(--profile-muted);font-size:11px;line-height:1.35}
+.css-prof[data-full-profile] .cell .v{margin-top:4px;font-size:14px;font-weight:730}
+.css-prof[data-full-profile] .five .it{padding-inline:2px}
+.css-prof[data-full-profile] .five .v{font-size:16px;font-variant-numeric:tabular-nums}
+.css-prof[data-full-profile] .apt .k{width:auto;min-width:3.5em}
+.css-prof[data-full-profile] .apt .g{font-size:11px}
+.css-prof[data-full-profile] .rows{font-size:13px;line-height:1.55}
+.css-prof[data-full-profile] .profile-source{margin:0;padding:10px clamp(14px,4vw,25px);color:var(--profile-muted);font-size:12px;line-height:1.6}
+.css-prof[data-full-profile] .portrait-tools{padding-inline:clamp(14px,4vw,25px)}
+.css-prof[data-full-profile] .portrait-tools button:hover,.css-prof[data-full-profile] .bar .back:hover{background:#f7ecfa}
+.css-prof[data-full-profile] .character-directory{background:#f8f2fa}
+.character-directory summary{width:fit-content;color:#61406d}
+.character-directory input{color:#3a2547;background:#fff;border-color:#cfb9da;padding:8px 10px}
+.character-directory output{color:#695173;font-size:12px}
+.character-directory .character-list{gap:7px;padding:3px}
+.character-directory .character-list a{min-height:40px;padding:4px 7px;background:#fff;border:1px solid #e8dced;text-decoration:none}
+.character-directory .character-list a:hover,.character-directory .character-list a[aria-current]{background:#f1dff2;border-color:#c49bc8}
+
+.conversation .player-card{background:linear-gradient(120deg,#492f4b,#332c49 66%,#2d3853)}
+.conversation .player-stats div{border-top-color:var(--stat-color);background:#211b30d9}
+.conversation .profile-link:hover,.conversation .profile-link:focus-visible{background:#e8a9d626}
+.conversation nav{border-color:#49394f}
+.conversation .chat-meta{padding-bottom:4px}
+.conversation .bubble{gap:10px;padding:12px clamp(8px,2vw,14px);border-color:#4b3b57}
+.conversation .bubble.player{border-color:#765474}
+.conversation .bubble p+p{margin-top:.7em}
+.conversation .draft-actions>summary,.conversation .reply-import>summary{width:fit-content}
+.conversation .draft-actions>summary:hover,.conversation .reply-import>summary:hover{color:#fff1fe}
+.conversation #compose textarea::placeholder{color:#c3b0cd}
+.conversation #compose button[type=submit]:hover{background:#ffd4ee}
+@media(max-width:400px){
+  [data-full-profile].css-prof{margin-top:6px;border-radius:16px}
+  .css-prof[data-full-profile] .bar .t{font-size:19px}
+  .css-prof[data-full-profile] .plate .nm{font-size:17px}
+  .css-prof[data-full-profile] .stage.no-character-portrait .plate{min-width:0}
+  .profile-portrait-placeholder{gap:5px}
+  .profile-portrait-initial{width:29px;height:29px}
+  .conversation .chat-meta{flex-wrap:wrap}
+}
+</style><style>/* Match the training journal: pale rose, cool blue, and readable plum ink. */
+:root {
+  color-scheme: light;
+  --page-ink: #41354f;
+  --page-muted: #6a5876;
+  --page-link: #844269;
+  --page-line: #e7dbea;
+  --page-paper: #fffcfe;
+  --page-wash: linear-gradient(130deg,#fff1f7,#f6f0fc 51%,#eaf4ff);
+  --page-shadow: 0 12px 30px #77689718;
+  color: var(--page-ink);
+  background: #f0f3fb;
+}
+body {
+  background: radial-gradient(ellipse at 12% 0,#ffe9f3,transparent 58%),
+    radial-gradient(ellipse at 95% 16%,#e4f0ff,transparent 56%),#f7f5fb !important;
+}
+.tavern-top {
+  background: var(--page-wash);
+  color: var(--page-ink);
+  border-color: var(--page-line);
+  box-shadow: var(--page-shadow);
+}
+.tavern-top a,.conversation nav a {color:var(--page-link)}
+.tavern-top a:hover,.conversation nav a:hover,.tavern-top a[aria-current] {
+  background:#f2ddeb;color:#673453;
+}
+.preview-chat,.preview-player,.chat-preview-label {
+  background:var(--page-wash);
+  color:var(--page-ink);
+  border:1px solid var(--page-line);
+}
+#preview-opening {color:var(--page-muted)}
+:is(.css-prof,.board,.map-preview .screen,.umaL,.umaR,.up,.app) {
+  box-shadow:var(--page-shadow);
+}
+[data-full-profile].css-prof {box-shadow:var(--page-shadow)}
+.css-prof[data-full-profile] .plate {
+  background:linear-gradient(120deg,#fbd0e5,#f6ddf1);color:#62334f;
+  border-color:#fff;box-shadow:0 4px 14px #85517c29;
+}
+.css-prof[data-full-profile] .plate .en {color:#624763;opacity:1}
+.board {background:var(--page-paper);border:1px solid var(--page-line)}
+.board header,.map-preview .map-header {background:var(--page-wash);border-color:var(--page-line)}
+.board .badge,.board .empty {background:#f2edf7;color:#61466b}
+.board .race .action,
+.map-preview .place-visit {
+  background:#f9d8e9;color:#692d50;border:1px solid #e8bdd4;
+}
+.board .race .action:hover,.map-preview .place-visit:hover {background:#f5c5df}
+
+.conversation {
+  color:var(--page-ink);background:var(--page-paper);
+  border-color:var(--page-line);box-shadow:var(--page-shadow);
+}
+.conversation .player-card {background:var(--page-wash);border-color:var(--page-line)}
+.conversation .player-card .in {background:#f9dfec;border-color:#fff;box-shadow:0 0 0 2px #eacde2}
+.conversation :is(.player-info p,.player-info .eyebrow,.chat-meta,.preview-label,.message-actions,#card-setup) {color:var(--page-muted)}
+.conversation #player-assigned {color:#795036}
+.conversation .profile-link {color:var(--page-link);background:#fffafdc9;border-color:#e4cddd}
+.conversation .profile-link:hover,.conversation .profile-link:focus-visible {background:#f9e3ef}
+.conversation .player-stats div {background:#fff;border:1px solid var(--page-line);border-top:2px solid var(--stat-color)}
+.conversation .player-stats div:nth-child(1){--stat-color:#70bee4;--stat-ink:#235b78}
+.conversation .player-stats div:nth-child(2){--stat-color:#ed8e9e;--stat-ink:#883a54}
+.conversation .player-stats div:nth-child(3){--stat-color:#eeb275;--stat-ink:#784321}
+.conversation .player-stats div:nth-child(4){--stat-color:#d994c0;--stat-ink:#773b6b}
+.conversation .player-stats div:nth-child(5){--stat-color:#7ac8a5;--stat-ink:#286448}
+.conversation .player-stats :is(dt,small) {color:var(--page-muted)}
+.conversation .player-stats dd {color:var(--stat-ink,var(--page-ink))}
+.conversation #energy-meter,.conversation #energy-meter::-webkit-progress-bar {background:#e8dfef}
+.conversation nav {background:#fdf7fc;border-color:var(--page-line);color:var(--page-muted)}
+.conversation nav span {color:var(--page-ink)}
+.conversation #messages {
+  background:linear-gradient(180deg,#fdfbfe,#f2f7ff);
+  scrollbar-color:#c3a9cc transparent;
+}
+.conversation .bubble {background:#fff;border-color:#e8dfea;box-shadow:0 3px 9px #6550720d}
+.conversation .bubble.player {background:#fff1f7;border-color:#edd3e1}
+.conversation .message-avatar {background:#eae0f5;color:#613f7b;border-color:#dbcbe9}
+.conversation .player .message-avatar {background:#f5dae7;color:#713d5b;border-color:#eac3d7}
+.conversation .bubble b,.conversation .character-link {color:var(--page-link)}
+.conversation #compose {background:var(--page-wash);border-color:var(--page-line)}
+.conversation :is(button,select,textarea) {color:var(--page-ink);background:#fff;border-color:#d6c3df}
+.conversation #compose textarea::placeholder {color:#796985}
+.conversation :is(.message-actions button,.shortcuts button):hover {background:#f3e5f6}
+.conversation #compose button[type=submit] {
+  background:linear-gradient(130deg,#f9cde4,#f2bbd8);color:#5d2949;
+  border:1px solid #e9b5d1;
+}
+.conversation #compose button[type=submit]:hover {background:#f5bfdd}
+.conversation :is(.draft-actions,.reply-import,.story-module,.translation-fold)>summary,
+.conversation :is(.draft-actions,.reply-import)>summary:hover {color:var(--page-link)}
+.conversation :is(.story-module,.inline-race) {background:#f3eaf7;border-color:#c399cb}
+.conversation .scene-chips span {background:#edf4ff;border-color:#d0def0;color:#3e5878}
+.conversation :is(.translation-fold,.tone-softer,.tone-mark,.draft-note) {color:#675079}
+.conversation .error {color:#982f54}
+</style>
+<style>
+#uma-fs-toggle{position:fixed;top:8px;right:10px;z-index:2147483646;padding:5px 10px;border:1px solid #e3c9de;border-radius:8px;background:#fff9;color:#59445f;font:700 12px/1.4 system-ui;cursor:pointer;backdrop-filter:blur(8px)}
+</style>
+</head>
+<body class="uma-layout">
+<p class="chat-preview-label">SillyTavern 风格 · 本地预览</p>
+<div class="app">
+  <div class="hero">
+    <div class="ch">TRACEN ACADEMY / 序章</div>
+    <h1>开始一段对话</h1>
+    <p>进入特雷森学园。选择时间线与开场，故事从这里展开。</p>
+  </div>
+  <div class="sec">
+    <details>
+      <summary>作者说明 · 卡内备注</summary>
+      <div class="note">作者:未来<br>商业化：绝对不可以（新人首卡，付出了很多精力和心血）<br>转载：获得允许后可以转。<br>二创/二改/改编：请先告知我一声。<br>测试模型：Gemini 3.8f&amp;4a<br>使用预设：咩咩预设（或者别的预设按教程缝预设）<br>制卡工具：咩咩制卡台+后续纯手工增减+大肥鱼DSH修复格式与漏洞<br><br>简单介绍：<br><br>新人第一次制作的角色卡，从9月中旬开始一直持续到11月底，耗时两个月半完成初版。<br>应该是目前最全？的赛马娘沙盒角色卡。应该吧……<br>游戏方面，涵盖目前游戏实装的马娘角色（截止到谋勇兼备）和非实装但已经有模型和wiki资料的马娘角色（截止到玛莲必胜），以及游戏剧本里的登场角色（截止到吾妻）<br>世界观方面，由于我还没看新剧本的育成剧本剧情视频，因而世界观还未更新到最新剧本。<br>世界观与相关设定，参考了大量国内外wiki资料与部分同人作者的自行补充设定，因而世界书条目里会存在并非来自赛马娘官方的设定内容（这句话是想提醒下打算参考该世界书写同人的玩家，别全信惹）<br>剧情时间线上，目前以动画为主。包含赛马娘第一季、赛马娘第二季、OVA·BNW的誓言、巅峰之路、赛马娘第三季和新时代之扉，暂缺芦毛灰姑娘。<br>由于赛马娘时间线本身就混乱，再加上当初赛马娘第一季制作时没有按照史时，把历史和游戏剧情设定里都要晚于东海帝王出道的特别周，给提前到东海帝王之前出道，导致动画时间线更加混乱，因而时间线基准我是设定为了第一季播出时的2018年。<br><br>动画版时间线顺序：赛马娘第一季特别周（2018）→巅峰之路成田路三人（2019）→赛马娘第二季（2020）→米浴和美浦波旁（2021）→BNW琵琶晨光、胜利奖劵和成田大进（2022）→富士奇石（2023）→赛马娘第三季北部玄驹（2024）→新时代之扉（2025）<br>以上时间线顺序只是为了游玩时能连起来，而强行圆的，不具备任何参考价值。<br><br><br>可能会？存在的问题：<br>角色条目内的人设OOC或用力过猛；<br>角色条目里的资料不正确（比如罩杯大了或少了）；<br>条目关键词不够精准（设定条目太多了……）<br>某个次要角色并没有（特别周的养母、慕白家的主治医生、芦毛灰姑娘里笠松特雷森学园的另一名男性训练员，以及大部分只在某场比赛出场过一次的路人赛马娘等。养母和主治医生什么的，靠哈基米强大的数据库应该就可以了吧？）<br>内含原创条目（把世界书条目括号里写着原创的那几条关掉就行）；<br>暂缺芦毛灰姑娘的剧情时间线（被第三季给干出心理创伤了）<br><br>⭐内含一个彩蛋马娘角色，来自我已经鸽了很久，但至今仍时不时会回想起来的赛马娘同人的主角。<br><br><br>&lt;details&gt;<br>&lt;summary&gt;&lt;b&gt; 🍪【未来画饼计划】🍪（点击展开）&lt;/b&gt;&lt;/summary&gt;<br>&lt;br&gt;<br>&lt;br&gt;&lt;br&gt;<br>①游戏主线剧情时间线；<br>②特雷普世界观or暗黑特雷森学园（《你的暗黑特雷森学院》）世界观等；<br>③赛马娘的二创异格同位体（参考实马，喜欢人类厌恶其他马娘的长发特别周；目堕多伯老师等）；<br>④更多开场白和开场白优化；<br>⑤还没想好怎么画；<br>&lt;br&gt;<br>&lt;/details&gt;<br><br><br>&lt;details&gt;<br>&lt;summary&gt;&lt;b&gt;⭐ 【马娘角色简单模板参考（如果放进角色设定，建议插入深度设置为「聊天的特定深度」，深度设置为「2」）】⭐（点击展开）&lt;/b&gt;&lt;/summary&gt;<br>&lt;br&gt;<br>&lt;br&gt;&lt;br&gt;<br>- 姓名:<br>- 性别：<br>- 种族:<br>- 年龄：<br>- 外貌/印象:<br>- 发色:<br>- 发型:<br>- 瞳色：<br>- 耳饰位置：<br>- 耳罩颜色：（如果有，没有的话删掉）<br>- 耳饰外形：<br>- 耳朵的长度：<br>- 尾巴的长度：<br>- 身高：<br>- 体重：<br>- 身体发育程度：<br>- 生日:<br>- 学年:中等部/高等部<br>- 所属宿舍:栗东/美浦/校外独居<br><br>##适应性（以下适性为参考模板，自己设定角色时按照想要的随意更改，最低为G，最高为S）：<br>- 场地适性:草地A  泥地A <br>- 距离适性:短距离C  英里B  中距离A   长距离A<br>- 跑法适性:逃A  先行A  差D  追A<br><br>##人际关系:<br>- <br><br>##背景:<br>- <br><br>##性格:<br>- <br><br>##私服:<br>- <br><br>##胜负服:<br>- <br><br><br>备注:<br>室友推荐填写室友未定的角色。<br>栗东宿舍——东商变革、万籁争鸣、比萨胜驹、玫瑰帝国、蝴蝶兰、谋勇兼备<br>美浦宿舍——放声欢呼、樱花进王、鲁道夫象征<br><br><br><br>&lt;br&gt;<br>&lt;/details&gt;<br><br>开场白一为  随机设定<br>开场白二为  新人训练员<br>开场白三为  新生赛马娘（）<br>开场白四为  地方转调与升学（地方马娘升入中央特雷森开局）<br>开场白五为  意外驻足的边缘观察者（非特雷森学园训练员开局）<br>开场白六为  初任训练员的新生报到日与彩蛋角色<br><br><br>若扮演马娘，请打开【状态栏(马娘)（扮演马娘时开）】（默认打开）<br>若扮演非马娘角色，请打开状态栏(训练员或其它非马娘身份)（扮演非马娘时开）<br>状态栏只开一个<br><br><br>右划开始尊享聊天体验。</div>
+    </details>
+    <div class="lbl">选择时间线</div>
+    <div class="grid2">
+    <label class="opt tl">
+      <input type="radio" name="uma-timeline" value="第一季-上">
+      <span class="dot"></span>
+      <span class="txt"><b>第一季-上</b></span>
+    </label>
+    <label class="opt tl">
+      <input type="radio" name="uma-timeline" value="第一季-下" >
+      <span class="dot"></span>
+      <span class="txt"><b>第一季-下</b></span>
+    </label>
+    <label class="opt tl">
+      <input type="radio" name="uma-timeline" value="第二季·上" >
+      <span class="dot"></span>
+      <span class="txt"><b>第二季·上</b></span>
+    </label>
+    <label class="opt tl">
+      <input type="radio" name="uma-timeline" value="第二季·下" >
+      <span class="dot"></span>
+      <span class="txt"><b>第二季·下</b></span>
+    </label>
+    <label class="opt tl">
+      <input type="radio" name="uma-timeline" value="OVA·BNW的誓言" >
+      <span class="dot"></span>
+      <span class="txt"><b>OVA·BNW的誓言</b></span>
+    </label>
+    <label class="opt tl">
+      <input type="radio" name="uma-timeline" value="赛马娘 Pretty Derby 巅峰之路" >
+      <span class="dot"></span>
+      <span class="txt"><b>赛马娘 Pretty Derby 巅峰之路</b></span>
+    </label>
+    <label class="opt tl">
+      <input type="radio" name="uma-timeline" value="第三季·上" >
+      <span class="dot"></span>
+      <span class="txt"><b>第三季·上</b></span>
+    </label>
+    <label class="opt tl">
+      <input type="radio" name="uma-timeline" value="第三季·下" >
+      <span class="dot"></span>
+      <span class="txt"><b>第三季·下</b></span>
+    </label>
+    <label class="opt tl">
+      <input type="radio" name="uma-timeline" value="新时代之扉" >
+      <span class="dot"></span>
+      <span class="txt"><b>新时代之扉</b></span>
+    </label>
+    </div>
+    <div class="lbl" style="margin-top:12px">选择开场</div>
+    <label class="opt">
+      <input type="radio" name="uma-opening" value="0" checked>
+      <span class="dot"></span>
+      <span class="txt"><b>正常开场-随机设定</b><i>开场白 1</i></span>
+    </label>
+    <label class="opt">
+      <input type="radio" name="uma-opening" value="1" >
+      <span class="dot"></span>
+      <span class="txt"><b>备选开场-新人训练员</b><i>开场白 2</i></span>
+    </label>
+    <label class="opt">
+      <input type="radio" name="uma-opening" value="2" >
+      <span class="dot"></span>
+      <span class="txt"><b>备选开场-新生赛马娘</b><i>开场白 3</i></span>
+    </label>
+    <label class="opt">
+      <input type="radio" name="uma-opening" value="3" >
+      <span class="dot"></span>
+      <span class="txt"><b>特殊开场-地方转调与升学</b><i>开场白 4</i></span>
+    </label>
+    <label class="opt">
+      <input type="radio" name="uma-opening" value="4" >
+      <span class="dot"></span>
+      <span class="txt"><b>特殊开场-意外驻足的边缘观察者</b><i>开场白 5</i></span>
+    </label>
+    <label class="opt">
+      <input type="radio" name="uma-opening" value="5" >
+      <span class="dot"></span>
+      <span class="txt"><b>特殊处境-初任训练员的新生报到日｜带旧闻的相遇</b><i>开场白 6</i></span>
+    </label>
+    <section id="entry-info" hidden style="background:#fff8fc;color:#513959;border:1px solid #e8d5ea;border-radius:16px;padding:14px;margin:12px 0"></section><div class="entry-mode" role="group" aria-label="对话方式"><label><input type="radio" name="preview-mode" value="manual" checked>手动接续酒馆</label><label><input type="radio" name="preview-mode" value="sample">查看本地示例</label></div>
+    <button class="go" type="button" id="start-game">进入对话 →</button>
+    <a data-resume href="chat.html" hidden>继续上次对话 ↗</a>
+    <div class="tip">选择一条时间线和一个开场。确认后进入育成。</div>
+  </div>
+</div>
+<script>(function () {
+  'use strict';
+
+  const storageKey = 'uma-tavern-full-v1';
+  const handoffKey = 'run';
+  const fileKey = 'uma-tavern-file-session:';
+  const resumeKey = 'uma-tavern-resume:'+new URL('.',window.umaLocation.href).pathname;
+  const pages = new Set(['index.html', 'hud.html', 'profile.html', 'detail-standalone.html', 'map.html', 'pages.html', 'chat.html', 'races.html']);
+  const initial = Object.freeze({ version: 2, started: false, name: '', role: '马娘', opening: 0, time: '', place: '', action: '', moodText: '', energy: 82, speed: 82, stamina: 65, power: 71, guts: 48, wisdom: 76, day: 0, fans: 0, wins: 0, races: 0, totalWins: 0, streak: 0, raceLog: Object.freeze([]), finish: null, note: '', updated: 0 });
+  const victory = Object.freeze({ place: 1, fans: 12000, time: '1:58.6', final: '34.2', margin: '2.1', prize: '1.1亿' });
+  const third = Object.freeze({ place: 3, fans: 3200, time: '1:59.5', final: '35.1', margin: '1.4', prize: '2400万' });
+  let storageAvailable = true;
+
+  function bounded(value, fallback, min, max) {
+    return Number.isSafeInteger(value) ? Math.min(max, Math.max(min, value)) : fallback;
+  }
+
+  function normalize(value = {}) {
+    if (!value || typeof value !== 'object') return { ...initial };
+    const clean = (v, n = 200) => typeof v === 'string' ? v.trim().slice(0, n) : '';
+    const next = { ...initial, started: value.started === true, opening: bounded(value.opening, 0, 0, 6), updated: bounded(value.updated, 0, 0, Number.MAX_SAFE_INTEGER) };
+    next.cardMode = value.cardMode === true;
+    next.liveMode = value.liveMode === true;
+    next.composeDraft = clean(value.composeDraft,160);
+    next.cardBase = value.cardBase && typeof value.cardBase === 'object' && !Array.isArray(value.cardBase) ? value.cardBase : null;
+    for (const key of ['name','time','place','action','moodText','note','source','trainer','skills','bonds','record','pose','timeline','openingLabel','greeting']) next[key] = clean(value[key], key === 'greeting' ? 2400 : key === 'note' ? 900 : 200);
+    next.role = clean(value.role) || initial.role;
+    for (const key of ['speed','stamina','power','guts','wisdom']) next[key] = bounded(value[key], next.cardBase ? null : initial[key], 0, 9999);
+    next.energy = bounded(value.energy, next.cardBase ? null : initial.energy, 0, 100);
+    for (const key of ['fans','races','totalWins','wins','streak','day']) next[key] = bounded(value[key], next.cardBase && key !== 'day' ? null : 0, 0, 999999999);
+    next.raceLog = (Array.isArray(value.raceLog) ? value.raceLog : []).filter(r => r && typeof r.title === 'string' && Number.isSafeInteger(r.place) && r.place > 0).map(r => ({
+      ...Object.fromEntries(['title','course','date','time','final','margin','prize','story','grade'].map(k => [k,clean(r[k])])),
+      place: bounded(r.place, 1, 1, 30), fans: bounded(r.fans, null, 0, 10000000)
+    }));
+    next.finish = next.raceLog[0] || null;
+    for (const key of ['energyCondition','careerStage','classroom','dorm','money','outfit','goal','tactics','inventory','surface','distance','talent','awakening','assigned','assignedMood']) {
+      next[key] = clean(value[key], 400);
+    }
+    next.statusKind = ['uma','staff'].includes(value.statusKind) ? value.statusKind : '';
+    for (const [key,cap] of [['insight',100],['guidance',100],['fitness',80],['assignedFans',999999999]]) {
+      next[key] = Number.isSafeInteger(value[key]) ? bounded(value[key],0,0,cap) : null;
+    }
+    next.statExp = Object.fromEntries(['speed','stamina','power','guts','wisdom','insight','guidance','fitness']
+      .filter(key=>Number.isSafeInteger(value.statExp?.[key]))
+      .map(key=>[key,bounded(value.statExp[key],0,0,99)]));
+    next.chatTurns = (Array.isArray(value.chatTurns) ? value.chatTurns : [])
+      .filter(turn => turn && typeof turn.player === 'string' && typeof turn.reply === 'string')
+      .map(turn => ({player:clean(turn.player,160),reply:clean(turn.reply,24000),
+        origin: ['card','pending'].includes(turn.origin) ? turn.origin : '',
+        replies: (Array.isArray(turn.replies) ? turn.replies : []).slice(0,5).map(r=>clean(r,24000)).filter(Boolean),
+        active: bounded(turn.active,0,0,Math.min(4,(turn.replies?.length||1)-1)),
+        modules: (Array.isArray(turn.modules)?turn.modules:[]).slice(0,15).filter(v=>v && typeof v==='object').map(v=>({label:clean(v.label,60),body:clean(v.body,24000)})),
+        choices: (Array.isArray(turn.choices)?turn.choices:[]).map(v=>clean(v,140)).filter(Boolean).slice(0,8),
+        location: {time:clean(turn.location?.time,180),place:clean(turn.location?.place,180)},
+        race: turn.race && ['赛前','赛中','赛果'].includes(turn.race.stage) ?
+          {stage:turn.race.stage,name:clean(turn.race.name,45),info:clean(turn.race.info,110),note:clean(turn.race.note,110)} : null}));
+    return next;
+  }
+
+  function parse(raw) {
+    if (!raw || raw.length > 4500000) return null;
+    try {
+      const value = JSON.parse(raw);
+      return value?.version === 2 && typeof value.started === 'boolean' && (value.energy===null || Number.isSafeInteger(value.energy)) ? normalize(value) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function readStorage() {
+    try {
+      return parse(sessionStorage.getItem(storageKey));
+    } catch {
+      storageAvailable = false;
+      return null;
+    }
+  }
+
+  function readURL() {
+    const raw = new URL(window.umaLocation.href).searchParams.get(handoffKey);
+    if (/^@[a-z\d-]{8,70}$/i.test(raw || '')) {
+      try { return parse(localStorage.getItem(fileKey+raw)); } catch { return null; }
+    }
+    return parse(raw);
+  }
+
+  function readHistory() {
+    return parse(window.umaHistory.state?.umaRun);
+  }
+
+  function needsHandoff() {
+    return window.umaLocation.protocol === 'file:' || !storageAvailable;
+  }
+
+  let state = { ...initial };
+  let latestRef = '';
+  try { if(window.umaLocation.pathname.endsWith('/index.html') || window.umaLocation.pathname.endsWith('/')) latestRef=localStorage.getItem(resumeKey)||''; } catch {}
+  const previousRef = new URL(window.umaLocation.href).searchParams.get(handoffKey) || latestRef;
+  const runRef = /^@[a-z\d-]{8,70}$/i.test(previousRef || '') ? previousRef : '@'+crypto.randomUUID();
+  const stored = readStorage();
+  const handedOff = readURL();
+  if (stored) state = stored;
+  if (!handedOff && latestRef) {
+    try {const resume=parse(localStorage.getItem(fileKey+runRef));if(resume && resume.updated>state.updated)state=resume;} catch {}
+  }
+  if (needsHandoff() || !stored) {
+    for (const candidate of [handedOff, readHistory()]) {
+      if (candidate && candidate.updated >= state.updated) state = candidate;
+    }
+  }
+
+  function writeStorage() {
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(state));
+    } catch {
+      storageAvailable = false;
+    }
+    if(needsHandoff()){
+      try {localStorage.setItem(fileKey+runRef,JSON.stringify(state));localStorage.setItem(resumeKey,runRef);}catch{}
+    }
+  }
+
+  function saveDraft(text) {
+    if(state.composeDraft===text)return;
+    state={...state,composeDraft:String(text).slice(0,160),updated:Math.max(Date.now(),state.updated+1)};
+    writeStorage();
+  }
+  function store(next, options = {}) {
+    state = normalize({ ...next, updated: Math.max(Date.now(), state.updated + 1) });
+    writeStorage();
+    if (needsHandoff() || options.hash !== undefined) {
+      const snapshot = { ...(window.umaHistory.state || {}), umaRun: JSON.stringify(state) };
+      const hash = options.replace && options.hash !== undefined ? options.hash : window.umaLocation.hash;
+      window.umaHistory.replaceState(snapshot, '', hash || window.umaLocation.href.split('#')[0]);
+      if (!options.replace && options.hash !== undefined) {
+        if (options.hash !== window.umaLocation.hash) window.umaHistory.pushState({ ...snapshot, umaFromRace: true }, '', options.hash);
+      }
+    }
+    window.dispatchEvent(new Event('uma-preview-state-change'));
+    return { ...state };
+  }
+
+  function href(path) {
+    if (!path || path.startsWith('#')) return path;
+    const url = new URL(path, window.umaLocation.href);
+    if (url.pathname.endsWith('/hud.html') && url.searchParams.has('visit')) url.pathname = url.pathname.replace(/hud\.html$/, 'chat.html');
+    if (url.protocol !== window.umaLocation.protocol || url.host !== window.umaLocation.host || !url.pathname.startsWith(new URL('.', window.umaLocation.href).pathname) || !pages.has(url.pathname.split('/').pop())) return path;
+    if (needsHandoff() && state.updated) {
+      const raw = JSON.stringify(state);
+      try {
+        localStorage.setItem(fileKey+runRef,raw);
+        url.searchParams.set(handoffKey,runRef);
+      } catch {
+        url.searchParams.set(handoffKey,raw);
+      }
+    }
+    return url.pathname.split('/').pop() + url.search + url.hash;
+  }
+
+  function mood(energy) {
+    if (energy >= 72) return '绝好调';
+    if (energy >= 35) return '好调';
+    return '疲惫';
+  }
+
+  function term(day) {
+    const month = 10 + Math.floor(day / 2);
+    return { year: 3 + Math.floor((month - 1) / 12), date: `${(month - 1) % 12 + 1}月 ${day % 2 ? '后半' : '前半'}` };
+  }
+
+  const format = new Intl.NumberFormat('zh-CN');
+  window.umaPreview = Object.freeze({ get: () => structuredClone(state), initial, victory, third, store, saveDraft, href, mood, term, format: value => format.format(value) });
+
+  function hydrate() {
+    const useHandoff = needsHandoff();
+    const fresh = [readStorage(), useHandoff ? readURL() : null, useHandoff ? readHistory() : null]
+      .filter(Boolean).sort((first, second) => second.updated - first.updated)[0];
+    if (fresh && fresh.updated > state.updated) {
+      state = fresh;
+      window.dispatchEvent(new Event('uma-preview-state-change'));
+    }
+  }
+
+  function decorateLinks() {
+    for (const link of document.querySelectorAll('a[href]')) {
+      const current = link.getAttribute('href');
+      if (link.hasAttribute('download') || !/^[a-z][a-z.-]*\.html(?:[?#]|$)/i.test(current)) continue;
+      const target = href(current);
+      if (target !== current) link.setAttribute('href', target);
+    }
+  }
+
+  if (handedOff && state === handedOff) writeStorage();
+  document.addEventListener('DOMContentLoaded', decorateLinks);
+  window.addEventListener('uma-preview-state-change', decorateLinks);
+  window.addEventListener('pageshow', hydrate);
+  window.addEventListener('popstate', hydrate);
+})();
+</script>
+<script>(() => {
+  const origin = window.origin;
+  const inFrame = parent !== window && window.umaLocation.protocol !== 'file:';
+  const pending = new Map();
+  let serial = 0, info = null, last = '', polling = false;
+  function call(method, payload) {
+    const id = ++serial;
+    return new Promise((resolve,reject) => {
+      const timer = setTimeout(() => { pending.delete(id); reject(Error('酒馆连接超时，请确认已启用酒馆助手。')); }, ['setup','send','retry'].includes(method) ? 240000 : 5000);
+      pending.set(id,{resolve,reject,timer});
+      parent.postMessage({umaFull:1,id,method,payload},origin);
+    });
+  }
+  addEventListener('message', e => {
+    if (e.source !== parent || e.origin !== origin || e.data?.umaFull !== 1) return;
+    const item = pending.get(e.data.id); if (!item) return;
+    pending.delete(e.data.id); clearTimeout(item.timer);
+    e.data.error ? item.reject(Error(e.data.error)) : item.resolve(e.data.result);
+  });
+  function base(setup) {
+    return Object.fromEntries(['name','role','place','time','energy','speed','stamina','power','guts','wisdom'].filter(k => setup[k] !== '' && setup[k] != null).map(k=>[k,setup[k]]));
+  }
+  function apply(data) {
+    if (info && info.chatId!==data.chatId) { window.umaLocation.replace('index.html'); return; }
+    info=data;
+    if (!data.setup) {
+      if(window.umaPreview.get().liveMode)window.umaPreview.store(window.umaPreview.initial);
+      window.dispatchEvent(new Event('uma-live-sync'));
+      return;
+    }
+    const hash=JSON.stringify([data.setup,data.messages,data.generating]);
+    if (hash===last) return;
+    const p=window.umaPreview, initial=base(data.setup), turns=[];
+    const openingIndex=data.messages.findLastIndex(row=>row.setup);
+    for (const row of data.messages.slice(Math.max(0,openingIndex))) {
+      if (row.role==='user') turns.push({player:row.setup?'':row.text,reply:'',origin:'pending'});
+      if (row.role!=='assistant' || !row.text) continue;
+      const tail=turns.at(-1);
+      const reply={replies:[row.text],active:0};
+      if (tail?.origin==='pending' && !tail.replies) Object.assign(tail,reply);
+      else turns.push({player:'',reply:'',...reply});
+    }
+    const snapshot={...p.get(),...data.setup,liveMode:true,cardMode:true,cardBase:initial,started:true};
+    p.store(umaTranscript.replay(snapshot,turns));
+    last=hash;
+    window.dispatchEvent(new Event('uma-live-sync'));
+  }
+  const api={
+    embedded:inFrame, get connected(){return Boolean(info);},
+    get current(){return info;},
+    async refresh() {const data=await call('read'); apply(data); return data;},
+    async start(setup) {
+      await call('setup',setup);
+      window.umaLocation.assign('chat.html');
+    },
+    async send(text) {await call('send',{text}); await api.refresh();},
+    async retry() {await call('retry'); await api.refresh();},
+  };
+  window.umaLive=Object.freeze(api);
+  if (!inFrame) return;
+  const near=() => document.querySelector('#live-connection');
+  const refresh = async () => {
+    if (polling) return;
+    polling=true;
+    try {const data=await api.refresh();
+      if (near()) near().textContent='已连接酒馆 · 当前角色会话';
+      if (!data.setup && !window.umaLocation.pathname.endsWith('/index.html')) window.umaLocation.replace('index.html');
+    } catch (error) {
+      if (near()) near().textContent=error.message;
+    } finally {polling=false;}
+  };
+  addEventListener('pageshow',refresh);
+  setInterval(refresh,2000);
+})();
+</script>
+<script>(() => {
+  'use strict';
+  const demo = '晨练的集合铃刚刚响起，跑道上还留着露水。你站在特雷森学园的训练场边，今天的日程由你来定。先试一次耐力训练，或去校园里走走吧。';
+  const fields = {
+    name:['角色名','角色姓名','马娘姓名','马娘名','姓名','名字','角色','马娘'], role:['角色身份','身份','视角'], pose:['立绘编号','立绘'],
+    time:['当前时间','育成时间','时间','日期'], place:['当前地点','当前位置','所在地','地点','位置'],
+    action:['当前行动','正在进行','行动内容','行动'], moodText:['干劲','心情','状态心情'],
+    energy:['当前体力','体力值','体力'], speed:['速度'], stamina:['耐力','持久力'], power:['力量'],
+    guts:['毅力','根性'], wisdom:['智慧','智力','贤さ'], fans:['粉丝数','粉丝'],
+    wins:['G1胜场','G1胜利','G1胜数','G1'], races:['出赛次数','参赛次数','总场数'],
+    totalWins:['总胜场','总胜数'], streak:['连胜'], trainer:['训练员姓名','训练员'], skills:['已学技能','技能'], bonds:['羁绊','关系摘要'], record:['生涯战绩','战绩']
+  };
+  const aliases = new Map(Object.entries(fields).flatMap(([key, names])=>names.map(name=>[name,key])));
+  const digits = new Set(['energy','speed','stamina','power','guts','wisdom','fans','wins','races','totalWins','streak']);
+  const stats = ['energy','speed','stamina','power','guts','wisdom'];
+  const labels = [...aliases.keys()].sort((a,b)=>b.length-a.length).join('|');
+  const esc = v => String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  function wrap(obj) {
+    return '<status>'+Object.keys(fields).filter(k=>obj[k]!==undefined && obj[k]!=='').map(k=>'<'+k+'>'+esc(obj[k])+'</'+k+'>').join('\n')+'</status>';
+  }
+  function parseReply(text) {
+    const all = [...String(text).matchAll(/<status(?:\s[^>]*)?>([\s\S]*?)<\/status\s*>/gi)];
+    if (!all.length) throw new Error('回复中没有完整的 <status>…</status>。请粘贴马娘身份的状态栏。');
+    let lastError = '未识别到马娘属性。请保留原回复中的体力、速度或耐力等字段。';
+    for (const block of all.reverse()) {
+      const out = {};
+      const put = (key, raw) => {
+        const v = String(raw).trim().replace(/^[：:\s]+|[\s;；|｜]+$/g,'');
+        if (!v || /^\{\{.*\}\}$|^\[.*(?:填写|数值|名字|时间).*\]$/.test(v)) return;
+        if (digits.has(key)) {
+          const match = v.match(/(?:^|[\s[(（:：=])([0-9][\d,，]*)(?=\s*(?:$|[%％/／)）级点人胜场]|[[(（]|[A-GS](?:[+-])?\b))/i) ||
+            v.match(/^(?:[A-GS][+-]?\s*)?([0-9][\d,，]*)\s*$/i);
+          if (match) {
+            const n=Number(match[1].replace(/[,，]/g,''));
+            if (Number.isSafeInteger(n) && n>=0 && (key!=='energy' || n<=100)) out[key]=n;
+          }
+        } else out[key]=v.slice(0,200);
+      };
+      const doc = new DOMParser().parseFromString('<root>'+block[1]+'</root>', 'application/xml');
+      if (!doc.querySelector('parsererror')) for (const el of doc.documentElement.children) {
+        const key = Object.hasOwn(fields,el.tagName) ? el.tagName : aliases.get(el.tagName);
+        if (key) put(key,el.textContent);
+      }
+      const lines = block[1].replace(/<br\s*\/?>|<\/(?:p|div|tr)>/gi,'\n').replace(/<[^>]*>/g,' ').replace(/[*\x60]/g,'').replace(/\r/g,'');
+      const re = new RegExp('(?:^|[\\n|｜;；,，/／\\s])(?:[>●◆◇▪•\\-]\\s*)?(?:[【\\[]\\s*)?('+labels+')(?:\\s*[】\\]])?\\s*[:：=]\\s*','g');
+      const structured = !doc.querySelector('parsererror') && doc.documentElement.children.length > 0 &&
+        [...doc.documentElement.children].every(el=>Object.hasOwn(fields,el.tagName));
+      const positions = structured ? [] : [...lines.matchAll(re)];
+      positions.forEach((m,i)=>{
+        const k=aliases.get(m[1]), rest=lines.slice(m.index+m[0].length,i+1<positions.length?positions[i+1].index:undefined);
+        put(k,['skills','bonds','record'].includes(k) ? rest : rest.split('\n')[0]);
+      });
+      const trainerView = /训练员|訓練員|トレーナー/.test(out.role || '') || /^(?:训练员|訓練員|トレーナー)$/.test(out.name || '') ||
+        (!out.role && !['speed','stamina','power','guts','wisdom'].some(k=>Number.isFinite(out[k])) && /(?:负责马娘|担当马娘|执教声望|指导点数|训练员等级)\s*[:：]/.test(lines));
+      if (trainerView || out.role && !/马娘|馬娘|ウマ娘/.test(out.role)) {
+        lastError='这是其他身份的状态栏。当前预览使用马娘身份，请换一条马娘回复。'; continue;
+      }
+      if (stats.some(k=>Number.isFinite(out[k]))) {
+        if (/^(?:马娘|赛马娘|賽馬娘)$/.test(out.name||'')) delete out.name;
+        out.role='马娘'; return out;
+      }
+    }
+    throw new Error(lastError);
+  }
+  function first(name) {
+    return {name,role:'马娘',time:'第1年 4月 前半',place:'训练场',action:'准备晨练',moodText:'绝好调',
+      energy:82,speed:82,stamina:65,power:71,guts:48,wisdom:76,fans:0,wins:0,races:0,totalWins:0,streak:0};
+  }
+  window.umaCard = Object.freeze({demo,parseReply,wrap,first,stats});
+})();
+</script>
+<script>window.umaCardOpenings = [{"body": ""}, {"body": ""}, {"body": ""}, {"body": ""}, {"body": ""}, {"body": "四月的东京都府中市带着微凉的残风，中央特雷森学园正门前的主干道两侧，初春的榉树与银杏新叶正在晨光里泛起细碎的亮边。拖动滚轮箱的声响、家属与新生的低声告别、以及大门处理事长秘书骏川手纲礼貌而平稳的问好声交织在一起，构成每年开学季固有的喧闹。\n\n{{user}} 站在主道侧面的树荫下，手中拿着新下发的教工卡与尚未填入任何名字的队伍登记册。登记册扉页的待办栏上，印着今日要见的第一个名字：微小幸福——中等部新生，入队意向待确认。\n\n这个姓氏让 {{user}} 停了一下。夹在登记册里的，是今早在车站旁旧书摊随手买下的一份泛黄体育报：版面上印着一位名为「微小祝福」的赛马娘在夺下重赏头名后宣布退役、返回乡间的简短报道。报纸用的是“突然隐退”这样的字眼，而 {{user}} 在乡下时就听过另一种说法——她只是安静地退了出去，此后再没出现在任何公开赛事的记录里。\n\n空气里混合着修剪绿篱留下的青草苦涩气味，以及远处学生食堂排风扇送出的热食香气。视线不远处，身披名门光环的跑者与自信满满的优等生在人群瞩目下从容步入校门，引来围观新生的阵阵低呼。\n\n然而，在通往新生报到处的指引牌旁，一名身形瘦小、左耳别着四叶草浅绿蝴蝶结的芦毛少女正小心翼翼地避开人流。她抱着有些陈旧的随身布包，低垂着眼帘，每往前迈出半步都要停下确认周围的目光，整个人几乎要缩进行道树投下的狭窄阴影里。当她的视线掠过学园那座高大的金属校门时，耳尖微微下撇，流露出一种仿佛走错了场所的迷茫与局促。\n\n少女似乎察觉到了不远处的目光，指尖下意识地攥紧了布包的边缘。她停顿了两秒，没有继续后退，反而朝树荫下 {{user}} 的方向挪了半步，抬眼飞快地确认了一次，像是在人流里终于找到了可以开口求助的人。\n\n而那张侧脸，与夹在登记册里的旧报纸上、那张泛黄的胜者舞台照片，有某种让人无法忽略的相似。\n\n{{user}} 可以决定接下来的行动。"}];
+</script>
+<script>(() => {
+  'use strict';
+  const fields = ('name role place time action moodText energy speed stamina power guts wisdom insight guidance fitness '
+    +'trainer skills bonds record pose classroom dorm money outfit goal tactics inventory surface distance talent awakening '
+    +'assigned assignedMood assignedFans fans wins races totalWins statusKind careerStage energyCondition').split(' ');
+  const openingCommands = ['随机开始','训练员开场','赛马娘开场','开始故事','开始故事',''];
+  const resultPattern = /(?:以\s*第\s*([0-9一二三四五六七八九十两]{1,3})\s*(?:名|着)\s*(?:正式)?(?:冲(?:过终点|线)|完赛|完成比赛)|(?:最终|正式)(?:名次|排名|成绩|获得|获|位列)[是为：:\s]*第\s*([0-9一二三四五六七八九十两]{1,3})\s*(?:名|着)|第\s*([0-9一二三四五六七八九十两]{1,3})\s*(?:名|着)\s*(?:冲过终点|冲线|完赛))/;
+  const uncertain = /(?:如果|假如|要是|能否|能不能|可能|也许|预计|预测|有望|希望|目标|争取|尚未|未能|还没|暂列|暂时|一度|曾经|上次|去年|往届|回忆|回顾|不是|并非|将以|想以|[？?])/;
+  function number(s) {
+    if (/^\d+$/.test(s)) return Number(s);
+    const digits = '零一二三四五六七八九';
+    const value = t => t === '两' ? 2 : digits.indexOf(t);
+    return s.includes('十') ? ((value(s.split('十')[0])>0?value(s.split('十')[0]):1)*10 + Math.max(0,value(s.split('十')[1]||'零'))) : value(s);
+  }
+  function outcome(text, state) {
+    const match = resultPattern.exec(text);
+    if (!match || uncertain.test(text)) return null;
+    const staff = window.umaCardStatus.nonRunner(state);
+    const name = (staff ? state.assigned : state.name)?.split(/[／/（(]/)[0].trim();
+    const before = text.slice(0,match.index);
+    const namesSubject = name && name !== '无' && before.includes(name) &&
+      /^[\s」”』]*(?:最终|正式|本场|在最后直道|在终点|随后|成功|也)?\s*$/.test(before.slice(before.lastIndexOf(name)+name.length));
+    const playerSubject = !staff && /(?:^|[：:，,、\s])你(?:最终|正式|本场|随后|成功|也)?\s*$/.test(before);
+    const place = number(match[1] || match[2] || match[3]);
+    return (namesSubject || playerSubject) && place > 0 && place <= 30 ? place : null;
+  }
+  function read(raw, state) {
+    const parsed=window.umaCardStatus.read(raw);
+    const modules=[], choices=[], location={};
+    const truth = { ...state, ...parsed.patch };
+    let race = parsed.race;
+    // When the optional marker is absent, use only a self-contained, named finish sentence.
+    if (!race) {
+      for (const sentence of parsed.prose.match(/[^。！？!?\n]+[。！？!?]?/g) || []) {
+        const title = sentence.match(/[「《]([^」》\n]{2,45})[」》]/)?.[1];
+        if (title && outcome(sentence.trim(),truth)) {
+          race = {stage:'赛果',name:title,info:sentence.trim(),note:''};
+          break;
+        }
+      }
+    }
+    let finish = null;
+    if (race?.stage === '赛果') {
+      const place = outcome(race.info,truth);
+      if (!place) race = null;
+      else finish = {title:race.name, place, story:race.info, grade:'剧情赛果'};
+    }
+    const who=umaCardStatus.nonRunner(truth)?truth.assigned:truth.name;
+    const confirmed=umaPresetOutput.finish(parsed.packet,state,parsed.patch,who);
+    if(confirmed)finish=confirmed;
+    else if(finish)finish=umaPresetOutput.details(parsed.packet,state,parsed.patch,finish);
+    if(finish)race={stage:'赛果',name:finish.title,info:finish.story,note:''};
+    return {...parsed,race,finish,modules,choices,location};
+  }
+  function begin(s) {
+    // Preserve the selected player and opening as context. Scenario state comes from replies.
+    const legacy = s.chatTurns.some(t => t.origin === 'card' && !t.replies?.length);
+    const base = legacy ? Object.fromEntries([...fields,'statExp'].map(k=>[k,s[k]])) : {name:s.name,role:s.role};
+    return {...s, cardMode:true, cardBase:base, chatTurns:s.chatTurns.filter(t=>t.origin==='card' || t.origin==='pending')};
+  }
+  function replay(s, turns) {
+    let next = {...s, ...Object.fromEntries(fields.map(k=>[k,null])), statExp:{}, ...s.cardBase, raceLog:[], chatTurns:[], finish:null};
+    if(s.liveMode){next.name=s.cardBase.name || '';next.role=s.cardBase.role || '';}
+    for (const t of turns) {
+      if (!t.replies?.length) { next.chatTurns.push(t); continue; }
+      const raw=t.replies[t.active] || t.replies[0];
+      let parsed;
+      try { parsed=read(raw,next); } catch (error) {
+        if(!s.liveMode)throw error;
+        parsed={prose:umaPresetOutput.split(raw).prose,
+                patch:{},race:null,finish:null,modules:[],choices:[],location:{}};
+      }
+      if(s.liveMode){
+        if(next.name) delete parsed.patch.name;
+        if(next.role) delete parsed.patch.role;
+        else {
+          const role=umaCardStatus.canonicalRole(parsed.patch.role,parsed.patch.statusKind);
+          if(role) parsed.patch.role=role; else delete parsed.patch.role;
+        }
+        const staff=(next.role || parsed.patch.role) !== '马娘';
+        const allowed=staff?['insight','guidance','fitness']:['speed','stamina','power','guts','wisdom'];
+        const disallowed=staff?['speed','stamina','power','guts','wisdom']:['insight','guidance','fitness','assigned','assignedFans','assignedMood'];
+        delete parsed.patch.statusKind;
+        for(const key of disallowed) {
+          delete parsed.patch[key];
+          if(parsed.patch.statExp)delete parsed.patch.statExp[key];
+        }
+        if(!next.chatTurns.some(turn=>turn.replies?.length)){
+          for(const key of ['energy',...allowed]) if(s.cardBase?.[key]!=null){
+            parsed.patch[key]=s.cardBase[key];
+            if(parsed.patch.statExp && key!=='energy')parsed.patch.statExp[key]=0;
+          }
+        }
+      }
+      if (parsed.patch.statusKind && next.statusKind && parsed.patch.statusKind !== next.statusKind) {
+        for (const key of fields) if (!['name','role','place','time','energy','money','inventory','outfit','bonds'].includes(key)) next[key]=null;
+        next.statExp={};
+      }
+      Object.assign(next,parsed.patch,{statExp:{...next.statExp,...parsed.patch.statExp}});
+      if (parsed.finish && !next.raceLog.some(r=>r.title===parsed.finish.title && r.place===parsed.finish.place && (r.date||'')===(parsed.finish.date||'') && r.story===parsed.finish.story)) next.raceLog.unshift(parsed.finish);
+      next.chatTurns.push({...t,reply:parsed.prose,origin:'card',race:parsed.race,modules:parsed.modules,choices:parsed.choices,location:parsed.location});
+    }
+    next.note = next.chatTurns.filter(t=>t.origin==='card').at(-1)?.reply || '';
+    return next;
+  }
+  window.umaTranscript = Object.freeze({read,begin,replay,openingCommands});
+})();
+</script>
+<script>(() => {
+  const p = window.umaPreview;
+  const labels = ['正常开场','新人训练员','新生赛马娘','地方转调与升学','边缘观察者','初任训练员的新生报到日'];
+  const scenes = [
+    ['特别周','马娘','训练场','准备晨练','训练场的广播刚响，你在跑道入口遇到了来晨练的同学。今天想先怎么安排？'],
+    ['新人训练员','训练员','训练员办公室','领取新任资料','工作人员把课表递给你，指了指窗外的跑道：「第一天，要先去认识一下选手吗？」'],
+    ['新生赛马娘','马娘','学园大门','新生报到','你拉着行李来到特雷森学园门口。有人停下脚步：「是来报到的吗？要我带你去宿舍吗？」'],
+    ['转学生','马娘','学园大门','办理转学','转学手续已经准备好了。迎接你的学生指着训练场：「办完手续，要不要去看看跑道？」'],
+    ['观察者','观察者','训练场外','驻足观赛','你在围栏外停下脚步。场内的人刚跑完一圈，有人回头问：「你也在看刚才那一段吗？」'],
+    ['初任训练员','训练员','学园大门','迎接新生','报到点挤满新生。一位拿着旧赛报的学生认出了你，欲言又止。']
+  ];
+  window.umaOpeningOptions = scenes.map(([name,role,place],i)=>({name,role,place,opening:i,openingLabel:labels[i]}));
+  const resume = document.querySelector('[data-resume]');
+  function render() { resume.hidden = !p.get().started; resume.href = p.href('chat.html'); }
+  document.querySelector('#start-game').onclick = () => {
+    const opening = Number(document.querySelector('[name="uma-opening"]:checked').value);
+    const timeline = document.querySelector('[name="uma-timeline"]:checked').value;
+    const [name,role,place,action,sample] = scenes[opening];
+    const original = window.umaCardOpenings?.[opening];
+    const greeting = original?.body.replace(/\{\{user\}\}/gi,()=>name) || sample;
+    if(p.get().started && !confirm('开启新对话会替换这个预览里的当前对话。要继续吗？'))return;
+    const state={...p.initial,...umaCard.first(name),started:true,opening,timeline,openingLabel:labels[opening],role,place,action,greeting};
+    if(document.querySelector('[name="preview-mode"]:checked')?.value==='sample')p.store(state);
+    else {const session=umaTranscript.begin({...state,chatTurns:[]});p.store(umaTranscript.replay(session,[]));}
+    window.umaLocation.assign(p.href('chat.html'));
+  };
+  window.addEventListener('pageshow',render);
+  render();
+})();
+</script>
+<script>(() => {
+  const $=s=>document.querySelector(s), live=umaLive, form=$('#entry-info'), start=$('#start-game');
+  if(!live.embedded)return;
+  const fields={name:'姓名',role:'身份',place:'起始地点',time:'起始日期',energy:'体力',speed:'速度',stamina:'耐力',power:'力量',guts:'根性',wisdom:'智力'};
+  const numeric=Object.keys(fields).slice(4);
+  form.hidden=false;
+  $('.entry-mode').hidden=true;
+  form.innerHTML='<details><summary style="cursor:pointer;font-weight:700">自定义开局档案（选填）</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(124px,1fr));gap:8px;margin:8px 0"></div><small>填写的项目会覆盖随机结果；名字和初始数值可交给酒馆 AI。</small></details><p id="live-connection" role="status">正在连接酒馆助手…</p>';
+  const grid=form.querySelector('div'), inputs={};
+  for(const [key,name] of Object.entries(fields)){
+    const label=document.createElement('label');
+    const node=document.createElement(key==='role'?'select':'input');
+    label.textContent=name; label.dataset.field=key;
+    node.style.width='100%';
+    if(numeric.includes(key))Object.assign(node,{type:'number',min:0,max:100,step:1,placeholder:'可不填'});
+    else if(key==='role')node.append(...['','马娘','训练员','观察者'].map(s=>new Option(s || '按开场生成',s)));
+    else {node.maxLength=key==='name'?36:50;node.placeholder='留空由 AI 生成';}
+    label.append(node);grid.append(label);inputs[key]=node;
+  }
+  const roleDefaults=['','训练员','马娘','','观察者','训练员'];
+  const timelineChoices=[...document.querySelectorAll('[name="uma-timeline"]')];
+  const randomLabel=document.createElement('label');
+  randomLabel.className=timelineChoices[0].parentElement.className;
+  randomLabel.innerHTML='<input type="radio" name="uma-timeline" value="" checked> 随机时间线';
+  timelineChoices[0].parentElement.before(randomLabel);
+  const selected=()=>umaOpeningOptions[Number($('[name="uma-opening"]:checked').value)];
+  const toggleRole=()=>numeric.slice(1).forEach(k=>inputs[k].parentElement.hidden=inputs.role.value!=='马娘');
+  function defaults(){inputs.role.value=roleDefaults[selected().opening];toggleRole();}
+  document.querySelectorAll('[name="uma-opening"]').forEach(x=>x.addEventListener('change',defaults));
+  inputs.role.onchange=toggleRole;defaults();
+  start.textContent='开始故事';
+  function update(){
+    const data=live.current;
+    start.disabled=Boolean(data?.setup);
+    if(data?.setup && !data.generating)form.hidden=true;
+    const resume=$('[data-resume]');
+    resume.hidden=!data?.setup;resume.href='chat.html';
+  }
+  addEventListener('uma-live-sync',update);addEventListener('uma-preview-state-change',update);
+  start.onclick=async()=>{try{const r=window.parent.umaRequestFullscreen?.();r?.catch?.(()=>{})}catch{}
+    const status=$('#live-connection');
+    if(!live.connected){status.textContent='尚未连接酒馆，请重新打开角色。';return;}
+    const draft={...selected(),timeline:$('[name="uma-timeline"]:checked')?.value || timelineChoices[Math.floor(Math.random()*timelineChoices.length)].value};
+    for(const k of ['name','role','place','time'])draft[k]=inputs[k].value.trim();
+    for(const k of numeric){
+      const el=inputs[k];if(el.parentElement.hidden || !el.value)continue;
+      if(!el.reportValidity())return;
+      draft[k]=el.valueAsNumber;
+    }
+    start.disabled=true;start.textContent='AI 正在生成开场…';status.textContent='正在由酒馆 AI 建立角色档案与第一幕，请稍候。';
+    try {await live.start(draft);}catch(error){status.textContent=error.message;start.disabled=false;start.textContent='进入对话';}
+  };
+  update();
+})();
+</script>
+<script>(() => {
+// A display rule only. Capture 1 is the final quote; captures 2–5 are the visible fields.
+function racePattern() {
+  const c=String.raw`[\p{L}\p{M}\p{N} \t，。、；：！？“”‘’（）《》·—…／ /%％+＋,.!?:;()－-]`;
+  const name=c+'{1,45}', line=c+'{1,110}', nl='\\r?\\n';
+  const rank='第[1-9][0-9]?名';
+  const final='(?:最终名次[是为：: ]{0,3}'+rank+'|(?:最终|正式)(?:获得|获|排名|位列|成绩[是为：: ]{0,3})'+rank+'|以'+rank+'(?:冲过终点|冲线|完赛|完成比赛|结束比赛)|'+rank+'(?:完赛|冲线))';
+  const speculative='(?:如果|假如|要是|能否|能不能|可能|也许|有望|预测|预计|希望|目标是|争取|还没|尚未|没能|未能|并非|不是|能以|将以|想以|若以|才能|就能|[？?])';
+  const proof='(?=\\[赛事卡\\|赛果\\]'+nl+'赛事：'+name+nl+'信息：(?!'+c+'{0,109}'+speculative+')(?='+c+'{0,109}'+final+')('+line+')'+nl+')'+
+    '(?<=(?:^|[。！!?？\\n])(?:[ \\t]*)(?:\\1)(?:(?<=[。！.!])|(?=[。！.!\\r\\n \\t]|$))(?:(?!<\\/?status\\b|\\[\\/?赛事卡)[\\s\\S]){0,8000})';
+  const guard='(?:(?=\\[赛事卡\\|(?:赛前|赛中)\\])|'+proof+')';
+  return '^'+guard+'\\[赛事卡\\|(赛前|赛中|赛果)\\]'+nl+'赛事：('+name+')'+nl+'信息：('+line+')'+nl+'备注：('+line+')'+nl+'\\[/赛事卡\\][ \\t]*(?=\\r?$)';
+}
+
+function unverifiedPattern(){
+  // Order independent: never clean a marker that already has a valid same-turn outcome.
+  return '^(?!'+racePattern().slice(1)+')\\[赛事卡\\|赛果\\][ \\t]*\\r?\\n(?:[^\\r\\n<]{0,240}\\r?\\n){0,6}\\[/赛事卡\\][ \\t]*(?=\\r?$)';
+}
+
+function readTurn(raw) {
+  // The preview never guesses a result from arbitrary prose, and does not swallow unrecognised fields.
+  const text=String(raw).trim();
+  const plain=s=>s.replace(/<status\b[^>]*>[\s\S]*?<\/status\s*>/gi,'').trim();
+  const re=new RegExp(racePattern(),'mu');
+  const m=re.exec(text);
+  if(!m)return {body:plain(text.replace(new RegExp(unverifiedPattern(),'gmu'),'')),card:null};
+  return {body:plain(text.slice(0,m.index)+text.slice(m.index+m[0].length)),
+    card:{stage:m[2],name:m[3].trim(),info:m[4].trim(),note:m[5].trim()}};
+}
+
+window.umaReadRaceTurn = readTurn;
+})();
+</script>
+<script src="uma-preset-output.js"></script>
+<script>(() => {
+  'use strict';
+  const uma = [['speed','速度'],['stamina','耐力'],['power','力量'],['guts','根性'],['wisdom','智力']];
+  const staff = [['insight','眼力'],['guidance','指导力'],['fitness','身体素质']];
+  const fieldRows = [
+    ['name','姓名','角色姓名'],['role','身份','角色身份'],['trainer','训练员','担当训练员','所属训练员'],['place','当前位置','当前地点','地点','位置'],['time','当前时间','时间'],
+    ['careerStage','育成年级','育成阶段','赛事年级','赛程阶段'],['action','当前行动','行动','当前行为'],['moodText','竞技干劲','心情','干劲'],['classroom','学年班级'],['dorm','所属宿舍','居住','宿舍','住所'],
+    ['record','当前战绩','战绩'],['money','资金资产','资金','金钱'],['outfit','当前服装','服装','当前穿着'],['goal','赛程目标','担当马娘备战赛程'],
+    ['tactics','战术熟练','跑法适性'],['bonds','羁绊关联','羁绊关系'],['inventory','随身携行','随身物品','携带物品'],
+    ['surface','场地适性'],['distance','距离适性'],['skills','掌握技能','掌握技艺','已学技能','技能'],
+    ['talent','掌握特殊能力','特殊能力'],['awakening','觉醒状态'],['assigned','担当马娘'],['assignedMood','担当马娘竞技干劲'],
+    ['assignedFans','当前担当粉丝数'],['fans','当前粉丝数','粉丝数','粉丝'],['energy','体能负荷','体力','当前体力','体力值'],['pose','立绘','立绘编号'],
+    ...uma,...staff
+  ];
+  const aliases = new Map(fieldRows.flatMap(([key,...names])=>[[key,key],...names.map(name=>[name,key])]));
+  const skillKeys = new Set([...uma,...staff].map(([key])=>key));
+  const canonicalRole = (v,kind) => {
+    const text=String(v || '');
+    if (/^(?:马娘|赛马娘)(?:$|[\s·：:(（/])/.test(text)) return '马娘';
+    if (/^训练员(?:$|[\s·：:(（/])/.test(text)) return '训练员';
+    if (/^观察者(?:$|[\s·：:(（/])/.test(text)) return '观察者';
+    if (kind==='uma' || /赛马娘|跑者/.test(text) && kind!=='staff') return '马娘';
+    if (/训练员|教练/.test(text)) return '训练员';
+    return kind==='staff' || text ? '观察者' : '';
+  };
+  const nonRunner = state => state.statusKind ? state.statusKind === 'staff' :
+    /训练员|观察者|教练|职员|工作人员|器材员|联络员|帮工/.test(state.role || '');
+  const stats = state => (nonRunner(state)?staff:uma).map(([key,label])=>({key,label,level:state[key],exp:state.statExp?.[key],cap:key==='fitness'?80:100}));
+  const scrub = value => String(value).trim().replace(/^【([\s\S]*)】$/,'$1').trim();
+  function read(input) {
+    const raw = String(input).replace(/<!--[\s\S]*?-->/g,'').trim();
+    if (!raw) throw Error('请先粘贴酒馆的角色回复。');
+    const packet=umaPresetOutput.split(raw);
+    const prose=packet.prose;
+    const patch={}, statExp={};
+    const pairs=umaPresetOutput.fields(packet.data);
+    if(pairs.length) {
+      for(const [label, val] of pairs){
+        const key=aliases.get(label) || aliases.get(label.replace(/^(?:基础|当前)/,'')), value=scrub(val).replace(/^\*\*|\*\*$/g,'').trim();
+        if(!key || !value || /^(?:—+|-+|待定|未提供|未知|未说明|未确认|待补充|N\/A)$/.test(value) || /\{\{|\}\}/.test(value)) continue;
+        if(skillKeys.has(key)){
+          const level=value.match(/^(?:(?:当前)?等级\s*[:：]?\s*|Lv\.?\s*|[A-GS][+-]?\s+)?(\d+)(?!\d)(?=\s|[,，(（/]|$)/i);
+          const cap=key==='fitness'?80:100;
+          if (!level || +level[1]>cap) continue;
+          patch[key]=+level[1];
+          const exp=value.match(/\bexp\s*[:：]\s*(\d+)\s*\/\s*100/i);
+          if(patch[key]===cap) statExp[key]=0;
+          else if(exp && +exp[1]<100) statExp[key]=+exp[1];
+          
+        } else if (['energy','fans','assignedFans'].includes(key)){
+          const digits=value.match(/^[\d,，]+/);
+          if(key==='energy'){
+            const condition=value.match(/充沛|适度|疲惫|透支/)?.[0];
+            if(condition)patch.energyCondition=condition;
+            else if(digits && +digits[0]<=100)patch.energyCondition='';
+          }
+          if(digits){
+            const n=Number(digits[0].replace(/[,，]/g,''));
+            if(Number.isSafeInteger(n) && (key!=='energy'||n<=100)) patch[key]=n;
+          }
+        } else patch[key]=value;
+      }
+
+      if(patch.record){
+        for(const [key,re] of [['races',/(\d+)\s*战/],['totalWins',/(\d+)\s*胜/],['wins',/(\d+)\s*[GＧ][1Ⅰ１]/i]]){
+          const m=patch.record.match(re); if(m) patch[key]=+m[1];
+        }
+      }
+      if(staff.some(([key])=>key in patch) || 'assigned' in patch) patch.statusKind='staff';
+      else if(uma.some(([key])=>key in patch)) patch.statusKind='uma';
+      if(Object.keys(statExp).length) patch.statExp=statExp;
+    }
+    const source=raw.replace(/<(story_driver|combat_driver|think|analysis|reasoning|memory_log|lore_search|parallel_line|parallel_line_drive|secure_log)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');
+    const card=window.umaReadRaceTurn?.(source)?.card || null;
+    if(!patch.careerStage)patch.careerStage=[patch.role,patch.time].join(' ').match(/新马级|经典级|古马级/)?.[0];
+    if(!patch.careerStage)delete patch.careerStage;
+    return {prose,patch,race:card,packet};
+  }
+  window.umaCardStatus = Object.freeze({nonRunner,stats,read,canonicalRole});
+})();
+</script>
+
+<script>
+(()=>{const host=parent;if(host===window||typeof host.umaRequestFullscreen!=='function')return;
+const tavern=host.parent,tools=document.createElement('div'),button=document.createElement('button');
+tools.className='uma-window-tools';button.id='uma-fs-toggle';button.type='button';tools.append(button);document.body.prepend(tools);
+function active(){try{return tavern.document.fullscreenElement===host.frameElement}catch{return false}}
+function sync(){const on=active();document.body.classList.toggle('uma-app-fullscreen',on);button.textContent=on?'退出全屏':'全屏显示';button.setAttribute('aria-pressed',String(on))}
+button.onclick=()=>{try{const result=active()?host.umaExitFullscreen?.():host.umaRequestFullscreen?.();result?.catch?.(()=>{})}catch{}};
+host.parent.document.addEventListener('fullscreenchange',sync);addEventListener('pageshow',sync);sync()})();
+</script>
+<link rel="stylesheet" href="uma-typography.css"><link rel="stylesheet" href="uma-layout.css"><script src="uma-music-data.js"></script><script src="uma-music.js"></script></body></html>
