@@ -879,5 +879,5 @@ function sync(){const on=active();document.body.classList.toggle('uma-app-fullsc
 button.onclick=()=>{try{const result=active()?host.umaExitFullscreen?.():host.umaRequestFullscreen?.();result?.catch?.(()=>{})}catch{}};
 host.parent.document.addEventListener('fullscreenchange',sync);addEventListener('pageshow',sync);sync()})();
 </script>
-<link rel="stylesheet" href="uma-typography.css"><link rel="stylesheet" href="uma-layout.css"><script src="uma-music-data.js"></script><script src="uma-music.js"></script></body>
+<link rel="stylesheet" href="uma-typography.css"><link rel="stylesheet" href="uma-layout.css"><script src="uma-music-data.js?v=2"></script><script src="uma-music.js?v=2"></script></body>
 </html>

@@ -61,6 +61,7 @@ function bindUmaOverlay(state, chatId) {
 const umaHostedScript = document.currentScript.src;
 async function installUmaSingle(frame, initialPage) {
   const ready=new URL('index.html',umaHostedScript);
+  frame.setAttribute('allow','fullscreen; autoplay');
   const files=new Set(['index.html','chat.html','map.html','races.html','hud.html','profile.html','pages.html','detail-standalone.html']);
   const assetUrl=name=>name.startsWith('assets/')?new URL(name,ready).href:name;
   let current=new URL(initialPage,ready).href, epoch=0;
@@ -93,7 +94,7 @@ async function installUmaSingle(frame, initialPage) {
   const shell=window.frameElement;
   const tavern=window.parent;
   if(shell){
-    shell.setAttribute('allow','fullscreen');
+    shell.setAttribute('allow','fullscreen; autoplay');
     shell.setAttribute('allowfullscreen','');
     const css=tavern.document.createElement('style');
     css.id='uma-shell-fullscreen-style';
@@ -135,6 +136,8 @@ async function installUmaSingle(frame, initialPage) {
       return start ? start.extra?.umaOpeningSetup || getVariables(scope).uma_full_setup || null : null;
     };
     const rows=()=>getChatMessages('0-{{lastMessageId}}');
+    const tailMessage=()=>rows().findLast(r=>r.role!=='system' && !r.is_hidden);
+    let generationError='';
     const openingMessage='【特雷森学园 · 前端开局】';
     const openingCommands=['正常开场／随机开始','训练员开场','赛马娘开场','地方转调与升学／开始故事','边缘观察者／开始故事','初任训练员的新生报到日'];
     const marker='【特雷森学园·开场前端】';
@@ -165,7 +168,7 @@ async function installUmaSingle(frame, initialPage) {
       }
       return out;
     }
-    const read=()=>({chatId:chatId(),setup:state(),generating:active||generating,messages:rows().filter(r=>r.role!=='system' && !r.is_hidden && r.message.trim()!==marker)
+    const read=()=>({chatId:chatId(),setup:state(),generating:active||generating,generationError,messages:rows().filter(r=>r.role!=='system' && !r.is_hidden && r.message.trim()!==marker)
       .map(r=>({role:r.role,text:r.message,setup:isOpening(r)}))});
     const generateTurn=async()=>{
       const context=SillyTavern.getContext(), key='uma-tracen-known-people';
@@ -200,17 +203,28 @@ async function installUmaSingle(frame, initialPage) {
         const text=typeof data?.text==='string' ? data.text.trim().slice(0,160) : '';
         if(!text) throw Error('请输入要发送的话。');
         const tail=rows().findLast(r=>r.role!=='system' && !r.is_hidden);
-        if(tail?.role==='user')
-          throw Error('上一条消息还没有回复。可用「继续生成」重试。');
+        if(tail?.role==='user'){
+          if(isOpening(tail))throw Error('开场还在等回复，请点击「重试回复」。');
+          if(data?.replacePending!==true || data?.previous!==tail.message)throw Error('待回复消息已变化，请刷新后重试。');
+          if(typeof setChatMessages!=='function')throw Error('当前酒馆助手不支持编辑，请在原生聊天修改。');
+          await setChatMessages([{message_id:tail.message_id,message:text}],{refresh:'affected'});
+          return true;
+        }
         const owner=chatId();
         await createChatMessages([{role:'user',message:text}],{refresh:'none'});
         if(owner!==chatId())throw Error('已切换聊天，请返回原会话继续生成。');
 
         return true;
       },
+      async withdraw(data) {
+        const tail=tailMessage();
+        if(tail?.role!=='user' || isOpening(tail) || tail.message!==data?.previous) throw Error('待回复消息已变化，请刷新后重试。');
+        if(typeof deleteChatMessages!=='function')throw Error('当前酒馆助手不支持撤回，请在原生聊天修改。');
+        await deleteChatMessages([tail.message_id],{refresh:'affected'});
+        return tail.message;
+      },
       async retry() {
         if(!state() || rows().findLast(r=>r.role!=='system' && !r.is_hidden)?.role!=='user') throw Error('没有待回复的消息。');
-        await generateTurn();
         return true;
       },
     };
@@ -225,13 +239,19 @@ async function installUmaSingle(frame, initialPage) {
       try {
         const result=await handlers[method](payload);
         if(target!==chatId()) throw Error('酒馆会话已经切换，请重新打开界面。');
-        const startGeneration=method==='setup'||method==='send';
+        const startGeneration=['setup','send','retry'].includes(method);
+        if(startGeneration || method==='withdraw')generationError='';
         if(startGeneration)generating=true;
         reply({result});
         if(startGeneration)setTimeout(async()=>{
           if(target!==chatId()){generating=false;return;}
-          try {await generateTurn();}
-          catch(error) {console.error('特雷森剧情生成失败',error);}
+          try {
+            await generateTurn();
+            if(target===chatId() && tailMessage()?.role==='user') generationError='本轮没有收到回复。可以重试，或修改刚才的消息后重发。';
+          } catch(error) {
+            if(target===chatId()) generationError='酒馆生成失败。请检查模型连接，或重试本轮。';
+            console.error('特雷森剧情生成失败',error);
+          }
           finally {generating=false;}
         },0);
       } catch(error) {reply({error:error.message || '操作未完成，请检查酒馆连接。'});}

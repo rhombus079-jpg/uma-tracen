@@ -411,7 +411,8 @@ body {
         <textarea id="message" rows="2" maxlength="160" required placeholder="说一句话，或写下你要做的事…"></textarea>
         <button type="submit">发送</button>
       </div>
-      <button type="button" id="live-retry" hidden>继续生成</button>
+      <button type="button" id="live-retry" hidden>重试回复</button>
+      <button type="button" id="live-native" hidden>酒馆原生聊天</button>
       <p class="error" id="send-error" role="status" hidden></p>
       <details class="reply-import" id="reply-tools">
         <summary>粘贴酒馆回复</summary>
@@ -655,7 +656,7 @@ body {
       window.dispatchEvent(new Event('uma-live-sync'));
       return;
     }
-    const hash=JSON.stringify([data.setup,data.messages,data.generating]);
+    const hash=JSON.stringify([data.setup,data.messages,data.generating,data.generationError]);
     if (hash===last) return;
     const p=window.umaPreview, initial=base(data.setup), turns=[];
     const openingIndex=data.messages.findLastIndex(row=>row.setup);
@@ -680,7 +681,8 @@ body {
       await call('setup',setup);
       window.umaLocation.assign('chat.html');
     },
-    async send(text) {await call('send',{text}); void api.refresh().catch(()=>{});},
+    async send(text, previous) {await call('send',{text,previous,replacePending:typeof previous==='string'}); await api.refresh().catch(()=>{});},
+    async withdraw(previous) {const text=await call('withdraw',{previous}); await api.refresh().catch(()=>{}); return text;},
     async retry() {await call('retry'); await api.refresh();},
   };
   window.umaLive=Object.freeze(api);
@@ -1904,6 +1906,7 @@ window.umaReadRaceTurn = readTurn;
       return cell;
     }));
     manual.checked=s.cardMode;
+    const pendingTurn=s.liveMode && window.umaLive?.current?.messages?.at(-1);
     const waiting=s.chatTurns.at(-1)?.origin==='pending';const generating=liveBusy || Boolean(window.umaLive?.current?.generating);
     manual.disabled=s.cardMode;
     manual.parentElement.hidden=s.cardMode;
@@ -1914,10 +1917,13 @@ window.umaReadRaceTurn = readTurn;
     $('#compose button[type=submit]').textContent=s.cardMode?'确认发言':'发送';
     if (s.liveMode) {
       $('#reply-tools').hidden=true;
-      $('#preview-mode').textContent=generating?'酒馆正在生成…':waiting?'AI 尚未完成回复，可继续生成':'已连接酒馆';
+      $('#preview-mode').textContent=generating?'酒馆正在生成…':pendingTurn?.role==='user'?(umaLive.current.generationError || '本轮待回复 · 可重试或修改后重发'):'已连接酒馆';
       $('#compose button[type=submit]').textContent='发送';
-      $('#compose button[type=submit]').disabled=generating || waiting;
-      $('#live-retry').hidden=!(waiting || !s.chatTurns.length) || generating;
+      const pendingUser=pendingTurn?.role==='user';
+      $('#compose button[type=submit]').textContent=pendingUser && !pendingTurn.setup?'修改后重发':'发送';
+      $('#compose button[type=submit]').disabled=generating || (pendingUser && pendingTurn.setup);
+      $('#live-retry').hidden=!pendingUser || generating;
+      $('#live-native').hidden=false;
     }
     const rows = [
       ...(!s.liveMode ? [{speaker:'role', text:s.cardMode && openingCommand ? '开局指令：'+openingCommand+'。可以先填入，再复制到酒馆。' : s.greeting || '你想先做什么？', name:s.cardMode?'开场':'剧情示例'}] : []),
@@ -1947,7 +1953,7 @@ window.umaReadRaceTurn = readTurn;
       body.append(label);
       if(row.text)umaReplyFormat.render(body,row.text,s,row.speaker==='role');
       if(row.speaker==='role'){
-        if(row.turn?.replies?.length){
+        if(!s.liveMode && row.turn?.replies?.length){
           const t=row.turn, idx=row.index, actions=el('div','','message-actions');
           actions.dataset.replyIndex=idx;
           if(t.replies.length>1){
@@ -1959,7 +1965,18 @@ window.umaReadRaceTurn = readTurn;
           actions.append(button('编辑',()=>editReply(idx,'edit')),button('删除',()=>removeReply(idx)));
           body.append(actions);
         }
-      }else if(row.turn?.origin==='pending'){
+      }else if(s.liveMode && !generating && row.index===s.chatTurns.length-1 && pendingTurn?.role==='user' && !pendingTurn.setup){
+        const actions=el('div','','message-actions');
+        actions.append(button('编辑发言',()=>{
+          if(input.value.trim() && input.value!==pendingTurn.text){fail('输入框已有草稿。可直接用草稿重发，或清空后编辑原文。');return;}
+          input.value=pendingTurn.text;p.saveDraft(input.value);input.focus();
+        }),button('撤回到草稿',()=>liveAction(async()=>{
+          if(input.value.trim() && input.value!==pendingTurn.text)throw Error('请先处理当前草稿，再撤回刚才的发言。');
+          const restored=await umaLive.withdraw(pendingTurn.text);
+          input.value=restored;p.saveDraft(restored);input.focus();
+        })));
+        body.append(actions);
+      }else if(!s.liveMode && row.turn?.origin==='pending'){
         const actions=el('div','','message-actions');
         actions.append(button('复制发言',async ()=>{
           try{await navigator.clipboard.writeText(row.text);note.textContent='已复制，去酒馆发送后再粘贴角色回复。';note.hidden=false;clearError();}
@@ -2091,6 +2108,20 @@ window.umaReadRaceTurn = readTurn;
     finally {liveBusy=false;render();}
   }
   $('#live-retry').onclick=()=>liveAction(()=>umaLive.retry());
+  $('#live-native').onclick=async()=>{
+    try {
+      await parent.umaExitFullscreen?.();
+      const native=parent.parent.document.querySelector('#send_textarea');
+      if(!native)throw Error('找不到酒馆原生输入框。');
+      native.scrollIntoView({block:'center'});
+      native.focus({preventScroll:true});
+    } catch (err) {fail(err.message);}
+  };
+  input.addEventListener('keydown',event=>{
+    if(event.key!=='Enter' || event.shiftKey || event.isComposing || event.keyCode===229 || !p.get().liveMode)return;
+    event.preventDefault();
+    if(!$('#compose button[type=submit]').disabled)$('#compose').requestSubmit();
+  });
   $('#compose').onsubmit = event => {
     event.preventDefault();
     const submitted = input.value, text = submitted.trim();
@@ -2099,7 +2130,8 @@ window.umaReadRaceTurn = readTurn;
     if (!s.started) return;
     if(s.liveMode){
       liveAction(async()=>{
-        await umaLive.send(text);
+        const pendingTurn=umaLive.current?.messages?.at(-1);
+        await umaLive.send(text, pendingTurn?.role==='user' && !pendingTurn.setup ? pendingTurn.text : undefined);
         clearArrival();
         if(input.value===submitted){
           input.value='';p.saveDraft('');intent=null;note.hidden=true;
@@ -2130,6 +2162,7 @@ window.umaReadRaceTurn = readTurn;
     }
   };
   addEventListener('uma-preview-state-change',render);
+  addEventListener('uma-live-sync',render);
   addEventListener('pageshow',render);
   addEventListener('pageshow',()=>{if(document.activeElement!==input)input.value=p.get().composeDraft || '';});
   render();
@@ -2145,5 +2178,5 @@ function sync(){const on=active();document.body.classList.toggle('uma-app-fullsc
 button.onclick=()=>{try{const result=active()?host.umaExitFullscreen?.():host.umaRequestFullscreen?.();result?.catch?.(()=>{})}catch{}};
 host.parent.document.addEventListener('fullscreenchange',sync);addEventListener('pageshow',sync);sync()})();
 </script>
-<link rel="stylesheet" href="uma-typography.css"><link rel="stylesheet" href="uma-layout.css"><script src="uma-music-data.js"></script><script src="uma-music.js"></script></body>
+<link rel="stylesheet" href="uma-typography.css"><link rel="stylesheet" href="uma-layout.css"><script src="uma-music-data.js?v=2"></script><script src="uma-music.js?v=2"></script></body>
 </html>

@@ -138,7 +138,9 @@ body {
 .place-group + .place-group { margin-top: 15px; }
 .place-group h3 { margin: 0 0 6px; color: var(--map-muted); font-size: 13px; font-weight: 900; }
 .place-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; list-style: none; }
+.place-list > li { min-width: 0; }
 .place-entry {
+  box-sizing: border-box;
   display: grid;
   min-height: 44px;
   height: 100%;
@@ -194,8 +196,9 @@ body {
 }
 .place-image { min-width: 0; margin: 0; background: linear-gradient(140deg, #eaf3e3, #dce9d1); }
 .place-image { position: relative; aspect-ratio: 2 / 1; overflow: hidden; }
+#map-place-15 .place-image img { object-position: center 38%; }
 .place-image img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.place-copy { padding: clamp(14px, 3vw, 24px); }
+.place-copy { min-width: 0; padding: clamp(14px, 3vw, 24px); }
 .place-copy p { margin: 0; color: #3d5035; font-size: clamp(15px, 2.7vw, 16px); line-height: 1.86; overflow-wrap: anywhere; }
 .place-action {
   display: flex;
@@ -1374,4 +1377,4 @@ function sync(){const on=active();document.body.classList.toggle('uma-app-fullsc
 button.onclick=()=>{try{const result=active()?host.umaExitFullscreen?.():host.umaRequestFullscreen?.();result?.catch?.(()=>{})}catch{}};
 host.parent.document.addEventListener('fullscreenchange',sync);addEventListener('pageshow',sync);sync()})();
 </script>
-<link rel="stylesheet" href="uma-typography.css"><link rel="stylesheet" href="uma-layout.css"><script src="uma-music-data.js"></script><script src="uma-music.js"></script></body></html>
+<link rel="stylesheet" href="uma-typography.css"><link rel="stylesheet" href="uma-layout.css"><script src="uma-music-data.js?v=2"></script><script src="uma-music.js?v=2"></script></body></html>
