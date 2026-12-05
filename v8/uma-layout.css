@@ -52,11 +52,30 @@ html:has(> body.uma-layout) { scrollbar-gutter: stable both-edges; }
   height: calc(100dvh - 3 * var(--uma-gap) - 36px);
 }
 .uma-layout > .uma-window-tools {
-  display: flex;
-  justify-content: flex-end;
-  height: 36px;
+  display: contents;
+  z-index: 2147483646;
 }
 .uma-layout #uma-fs-toggle {
-  position: static;
-  align-self: stretch;
+  position: fixed;
+  right: clamp(12px, 2vw, 24px);
+  bottom: clamp(12px, 2vw, 24px);
+  z-index: 2147483646;
+  align-self: auto;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid #e7b7d4;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fff 0%, #fff0f8 100%);
+  color: #714063;
+  box-shadow: 0 5px 18px #36253d38;
+  font-weight: 700;
+  cursor: pointer;
+}
+.uma-layout #uma-fs-toggle:hover {
+  background: linear-gradient(135deg, #fff 0%, #f9d9eb 100%);
+  box-shadow: 0 7px 22px #36253d4d;
+}
+.uma-layout #uma-fs-toggle:focus-visible {
+  outline: 3px solid #b74c85;
+  outline-offset: 3px;
 }
